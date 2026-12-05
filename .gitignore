@@ -218,3 +218,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project-specific ignores (never commit raw dataset, API cache, or raw eval dumps)
+data/*
+!data/splits.json
+cache/
+results/raw/
+logs/
+*.jsonl
+plano-projeto-cuad-extracao-clausulas.md
+
