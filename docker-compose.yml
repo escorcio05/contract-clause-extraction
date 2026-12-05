@@ -1,0 +1,30 @@
+services:
+  eval:
+    build: .
+    image: clausex:latest
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - CLAUSEX_DATA_DIR=/app/data
+      - CLAUSEX_CACHE_DIR=/app/cache
+      - CLAUSEX_RESULTS_DIR=/app/results
+    volumes:
+      - ./data:/app/data
+      - ./cache:/app/cache
+      - ./results:/app/results
+      - ./logs:/app/logs
+    command: ["eval", "--extractor", "baseline_keywords", "--split", "dev"]
+
+  api:
+    build: .
+    image: clausex:latest
+    entrypoint: ["uvicorn", "clausex.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - CLAUSEX_CACHE_DIR=/app/cache
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./cache:/app/cache
+      - ./logs:/app/logs

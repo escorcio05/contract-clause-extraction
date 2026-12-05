@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_live_smoke_eval:
+        description: "Run optional 5-contract live Anthropic smoke eval (requires ANTHROPIC_API_KEY secret)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,api]"
+
+      - name: Lint with ruff
+        run: ruff check src scripts tests
+
+      - name: Run unit and integration tests (offline, zero API calls)
+        run: pytest -v --cov=clausex --cov-report=term-missing
+
+  live-smoke-eval:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.run_live_smoke_eval == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -e "."
+
+      - name: Download CUAD v1
+        run: python scripts/download_data.py
+
+      - name: Run 5-contract Haiku smoke eval on dev
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python -m clausex.cli eval --extractor full_context --model haiku --prompt-version v2 --split dev --limit 5
