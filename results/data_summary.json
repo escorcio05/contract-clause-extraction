@@ -1,0 +1,125 @@
+{
+  "total_contracts": 510,
+  "total_categories_in_cuad": 41,
+  "selected_categories": 10,
+  "total_annotations_all_41_categories": 13823,
+  "length_chars": {
+    "min": 645,
+    "median": 33143,
+    "mean": 52563,
+    "p95": 162491,
+    "max": 338211
+  },
+  "length_words": {
+    "min": 109,
+    "median": 5006,
+    "mean": 7861,
+    "p95": 25203,
+    "max": 47733
+  },
+  "length_approx_tokens": {
+    "min": 161,
+    "median": 8286,
+    "mean": 13141,
+    "p95": 40623,
+    "max": 84553
+  },
+  "exceeds_context_limits": {
+    "gt_32k_tokens": 49,
+    "gt_64k_tokens": 7,
+    "gt_100k_tokens_haiku_long_tier": 0,
+    "gt_200k_tokens": 0
+  },
+  "categories": [
+    {
+      "category": "Governing Law",
+      "present_contracts": 437,
+      "absent_contracts": 73,
+      "prevalence_pct": 85.7,
+      "total_spans": 464,
+      "avg_spans_when_present": 1.06,
+      "median_span_words": 29.0
+    },
+    {
+      "category": "Expiration Date",
+      "present_contracts": 413,
+      "absent_contracts": 97,
+      "prevalence_pct": 81.0,
+      "total_spans": 467,
+      "avg_spans_when_present": 1.13,
+      "median_span_words": 31
+    },
+    {
+      "category": "Anti-Assignment",
+      "present_contracts": 374,
+      "absent_contracts": 136,
+      "prevalence_pct": 73.3,
+      "total_spans": 654,
+      "avg_spans_when_present": 1.75,
+      "median_span_words": 35.0
+    },
+    {
+      "category": "Cap On Liability",
+      "present_contracts": 275,
+      "absent_contracts": 235,
+      "prevalence_pct": 53.9,
+      "total_spans": 672,
+      "avg_spans_when_present": 2.44,
+      "median_span_words": 49.0
+    },
+    {
+      "category": "Termination For Convenience",
+      "present_contracts": 183,
+      "absent_contracts": 327,
+      "prevalence_pct": 35.9,
+      "total_spans": 246,
+      "avg_spans_when_present": 1.34,
+      "median_span_words": 27.0
+    },
+    {
+      "category": "Exclusivity",
+      "present_contracts": 180,
+      "absent_contracts": 330,
+      "prevalence_pct": 35.3,
+      "total_spans": 410,
+      "avg_spans_when_present": 2.28,
+      "median_span_words": 46.0
+    },
+    {
+      "category": "Renewal Term",
+      "present_contracts": 176,
+      "absent_contracts": 334,
+      "prevalence_pct": 34.5,
+      "total_spans": 210,
+      "avg_spans_when_present": 1.19,
+      "median_span_words": 44.0
+    },
+    {
+      "category": "Change Of Control",
+      "present_contracts": 121,
+      "absent_contracts": 389,
+      "prevalence_pct": 23.7,
+      "total_spans": 253,
+      "avg_spans_when_present": 2.09,
+      "median_span_words": 49
+    },
+    {
+      "category": "Non-Compete",
+      "present_contracts": 119,
+      "absent_contracts": 391,
+      "prevalence_pct": 23.3,
+      "total_spans": 259,
+      "avg_spans_when_present": 2.18,
+      "median_span_words": 48
+    },
+    {
+      "category": "Uncapped Liability",
+      "present_contracts": 111,
+      "absent_contracts": 399,
+      "prevalence_pct": 21.8,
+      "total_spans": 167,
+      "avg_spans_when_present": 1.5,
+      "median_span_words": 65
+    }
+  ]
+}
