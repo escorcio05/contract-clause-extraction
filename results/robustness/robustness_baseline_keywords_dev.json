@@ -1,0 +1,18 @@
+{
+  "extractor": "baseline_keywords",
+  "num_contracts": 20,
+  "clean_span_f1": 0.2286,
+  "clean_presence_f1": 0.5255,
+  "pdf_noise": {
+    "span_f1": 0.2105,
+    "span_f1_drop": 0.0181,
+    "presence_f1": 0.5147,
+    "hallucination_rate": 0.0
+  },
+  "clause_ablation": {
+    "ablated_category_instances": 31,
+    "false_positives_after_removal": 2,
+    "post_ablation_fp_rate": 0.0645,
+    "abstention_accuracy": 0.9355
+  }
+}

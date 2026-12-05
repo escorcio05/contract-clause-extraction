@@ -1,0 +1,18 @@
+{
+  "extractor": "full_context_gemini-flash-lite_v2",
+  "num_contracts": 15,
+  "clean_span_f1": 0.5541,
+  "clean_presence_f1": 0.7719,
+  "pdf_noise": {
+    "span_f1": 0.518,
+    "span_f1_drop": 0.0361,
+    "presence_f1": 0.7619,
+    "hallucination_rate": 0.0
+  },
+  "clause_ablation": {
+    "ablated_category_instances": 21,
+    "false_positives_after_removal": 5,
+    "post_ablation_fp_rate": 0.2381,
+    "abstention_accuracy": 0.7619
+  }
+}
