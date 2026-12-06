@@ -4,68 +4,103 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> **A production-grade pipeline that reads commercial contracts, extracts key legal clauses into a validated Pydantic schema with exact verbatim quotes, and is rigorously benchmarked against lawyer annotations (CUAD v1) — comparing models and context strategies across F1, hallucination rate, cost, latency, and indirect prompt-injection resilience.**
+> **An applied-AI benchmark and reproducible pipeline that extracts commercial contract clauses into a validated Pydantic schema with verbatim evidence quotes, evaluated against lawyer annotations (CUAD v1) across F1, bootstrap confidence intervals, grounding trade-offs, cost, latency, and indirect prompt-injection resilience.**
+
+**TL;DR (60-Second Summary):**
+1. **LLMs vs. Regex Floor (`test`, `n = 100`):** `gemini-3.5-flash-lite` reaches **0.608 Span Micro F1** (95% CI `[0.570, 0.647]`) and **0.856 Presence F1**, beating a zero-cost regex baseline (`0.254` Span F1) by **+0.355** (`p < 0.001`) at **$0.005/contract** and **0.00% schema failures**.
+2. **BM25 Chunking Saves 17% Cost Without Measurable F1 Loss:** Lexical `rank-bm25` chunking (`0.603` Span F1, `$0.0042/contract`) is statistically indistinguishable from full-context (`Δ = -0.0056`, 95% CI `[-0.025, +0.015]`, `p = 0.61`).
+3. **Grounding & Security Trade-Offs Measured Honestly:** Normalizing SEC EDGAR page headers recovers **54% of the F1 lost** by strict post-hoc quote filtering (`0.583 → 0.596`), and layered prompt defenses cut indirect prompt-injection ASR **3×** (`24% → 8%`) without eliminating attacks whose fake quote is embedded verbatim in the document.
 
 ---
 
 ## 1. Main Results (Frozen Test Set, `n = 100` Contracts)
 
-> **Frozen Test Set Rule:** All prompt iteration (`v1 → v2 → v3`), model/strategy ablations (Experiments A–D), error analysis, and prompt-injection defense tuning were conducted exclusively on the `dev` split (`n = 50`). The `test` split (`n = 100`) was evaluated **once** per frozen configuration.
+> **Frozen Test Set Protocol:** All prompt tuning (`v1 → v2 → v3`), model/context ablations, error audits, and prompt-injection tests ran strictly on `dev` (`n = 50`). Primary `test` configurations (`gemini-3.5-flash-lite`, `v2`, `d2`) were frozen on `dev` and evaluated **once** on all `100/100` untouched `test` contracts. `gemini-3.1-flash-lite` is included below as an un-tuned cross-model reference on the same 100 test contracts.
 
-| Configuration | Split Size | Span F1 (Micro, J≥0.5) | Span F1 (Macro) | Presence F1 (Micro) | Hallucination Rate | Absent-Clause FPR | Schema Failure | Cost / Contract | Latency p50 / p95 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `full_context` (`gemini-3.5-flash-lite`, v2, raw) | 92* | **0.6181** | **0.5948** | **0.8571** | 5.52% | 10.3% | 0.00% | $0.00517 | 3.88 / 46.7 s |
-| `full_context` (`gemini-3.5-flash-lite`, v2 + **post-hoc verify**) | 93* | **0.5961** | 0.5700 | 0.8273 | **0.00%** | 10.2% | 0.00% | $0.00514 | 3.88 / 47.9 s |
-| `full_context` (`gemini-3.1-flash-lite`, v2, raw) | 100 | **0.5849** | 0.5684 | 0.8446 | 6.30% | 13.1% | 0.00% | $0.00380 | 2.89 / 38.2 s |
-| `chunked_bm25` (`gemini-3.1-flash-lite`, v2, raw) | 100 | **0.5827** | 0.5630 | 0.8380 | 5.00% | 11.6% | 0.00% | **$0.00310** | **2.33** / 39.3 s |
-| `chunked_bm25` (`gemini-3.1-flash-lite`, v2 + **post-hoc verify**) | 100 | **0.5668** | 0.5480 | 0.8192 | **0.00%** | 10.9% | 0.00% | **$0.00310** | **2.33** / 39.3 s |
-| `full_context` (`gemini-3.1-flash-lite`, v2 + **post-hoc verify**) | 100 | **0.5658** | 0.5512 | 0.8207 | **0.00%** | 12.2% | 0.00% | $0.00380 | 2.89 / 38.2 s |
-| `baseline_keywords` (Zero-cost regex floor) | 100 | 0.2535 | 0.2282 | 0.4917 | 0.00% | 7.4% | 0.00% | $0.00000 | 0.04 / 0.24 s |
+| Configuration (`n = 100` test contracts) | Span Micro F1 (95% CI) | Presence Micro F1 (95% CI) | Raw Non-Verbatim | Cost / Contract | p50 Latency |
+|---|---:|---:|---:|---:|---:|
+| `full_context` (`gemini-3.5-flash-lite`, v2, raw) | **0.6081** `[0.570, 0.647]` | **0.8556** `[0.832, 0.878]` | 6.84% (31/453) | $0.00504 | 3.85 s |
+| `full_context` (`gemini-3.5-flash-lite`, v2 + **SEC-aware verify**) | **0.5964** `[0.555, 0.637]` | **0.8381** | *filtered* (17 dropped) | $0.00504 | 3.85 s |
+| `chunked_bm25` (`gemini-3.5-flash-lite`, v2, raw) | **0.6026** `[0.563, 0.643]` | **0.8446** `[0.822, 0.869]` | 6.08% (27/444) | **$0.00418** | 4.85 s |
+| `chunked_bm25` (`gemini-3.5-flash-lite`, v2 + **SEC-aware verify**) | **0.5931** `[0.553, 0.634]` | **0.8316** | *filtered* (15 dropped) | **$0.00418** | 4.85 s |
+| `full_context` (`gemini-3.1-flash-lite`, v2, raw — *cross-model ref*) | 0.5849 `[0.551, 0.624]` | 0.8446 `[0.820, 0.870]` | 6.30% (30/476) | $0.00380 | 2.89 s |
+| `chunked_bm25` (`gemini-3.1-flash-lite`, v2, raw — *cross-model ref*) | 0.5827 `[0.547, 0.620]` | 0.8380 `[0.813, 0.861]` | 5.00% (23/460) | **$0.00310** | **2.33 s** |
+| `baseline_keywords` (Zero-cost regex floor) | 0.2535 `[0.213, 0.295]` | 0.4917 `[0.438, 0.539]` | 0.00% (0/263) | $0.00000 | 0.04 s |
 
-*\*`gemini-3.5-flash-lite` completed 92/100 (raw) and 93/100 (verified) test contracts before exhausting the Google AI Studio Free Tier 500 req/day quota; `gemini-3.1-flash-lite` and `baseline_keywords` completed all 100/100 frozen test contracts.*
+*(All 7 configurations had `0.00%` schema failure rate and `0` skipped contracts. Full metrics including Macro F1, Absent-Clause FPR, and p95 latency are saved in [`results/final/comparison_table.md`](results/final/comparison_table.md) and [`results/final/statistical_analysis.json`](results/final/statistical_analysis.json).)*
 
-**Headline Conclusions:**
-1. **+0.33 to +0.36 Span F1 over the regex floor (2.4× gain):** Even at **$0.0031/contract** (~0.3 cents), `chunked_bm25` with `gemini-3.1-flash-lite` lifts Span Micro F1 from `0.2535 → 0.5827` and Presence Micro F1 from `0.4917 → 0.8380` with **0.00% schema failures**.
-2. **BM25 chunking is Pareto-optimal for speed & cost:** On `test` (`n=100`), `chunked_bm25` preserves **99.6% of full-context Span F1** (`0.5827` vs `0.5849`) while cutting token cost by **18.4%** (`$0.00310` vs `$0.00380`), cutting p50 latency by **19.2%** (`2.33 s` vs `2.89 s`), and reducing raw hallucinations (`5.00%` vs `6.30%`) and absent-clause false positives (`11.6%` vs `13.1%`).
-3. **Post-hoc quote verification eliminates 100% of ungrounded quotes (`5.0–6.3% → 0.00%`)** at a modest `-0.016` to `-0.022` Span F1 trade-off — caused almost entirely by the LLM silently cleaning inline SEC page headers/ASCII underlines inside otherwise valid quotes (see [Error Analysis](#8-error-analysis)).
+### Paired Bootstrap Significance Tests (`test`, `n = 100`, 1,000 resamples)
+
+| Comparison | Δ Span Micro F1 | 95% CI of Δ | p-value | Interpretation |
+|---|---:|---:|---:|---|
+| `3.5-flash-lite (full)` vs `baseline_keywords` | **+0.3546** | `[+0.319, +0.391]` | `<0.001` | Large, statistically significant gain over rules. |
+| `3.5-flash-lite (full)` vs `3.1-flash-lite (full)` | **+0.0232** | `[+0.002, +0.043]` | `0.032` | Statistically significant gain for 3.5 over 3.1. |
+| `3.5-flash-lite (BM25)` vs `3.5-flash-lite (full)` | `-0.0056` | `[-0.025, +0.015]` | `0.612` | Indistinguishable F1 at **17.1% lower token cost**. |
+| `3.1-flash-lite (BM25)` vs `3.1-flash-lite (full)` | `-0.0022` | `[-0.021, +0.017]` | `0.826` | Indistinguishable F1 at **18.4% lower token cost**. |
+
+### Post-Hoc Quote Verification Ablation (`test`, `n = 100`, `gemini-3.5-flash-lite`)
+
+Post-hoc filtering guarantees `0%` ungrounded quotes **by construction** (any quote failing the check is dropped). The meaningful engineering question is **how much F1 the filter costs**, and whether stripping inline SEC EDGAR page headers (`Source: COMPANY, 8-K, ...`) and ASCII divider lines (`-------`) before substring checking recovers valid quotes:
+
+| Strategy (`n = 100`) | Verifier Mode | Dropped Quotes | Span Micro F1 | Δ F1 vs. Raw | Presence F1 |
+|---|---|---:|---:|---:|---:|
+| `full_context` | Raw (no filter) | 0 | 0.6081 | — | 0.8556 |
+| `full_context` | Strict verbatim (`strip_sec_noise=False`) | 31 | 0.5828 | `-0.0253` | 0.8216 |
+| `full_context` | **SEC-noise-aware (`strip_sec_noise=True`)** | **17** (*14 recovered*) | **0.5964** | **`-0.0117`** | **0.8381** |
+| `chunked_bm25` | Raw (no filter) | 0 | 0.6026 | — | 0.8446 |
+| `chunked_bm25` | Strict verbatim (`strip_sec_noise=False`) | 27 | 0.5836 | `-0.0190` | 0.8190 |
+| `chunked_bm25` | **SEC-noise-aware (`strip_sec_noise=True`)** | **15** (*12 recovered*) | **0.5931** | **`-0.0095`** | **0.8316** |
+
+Ignoring SEC page-break artifacts recovers **44–45% of dropped quotes** and **50–54% of the strict-filter F1 loss**, while still rejecting genuinely paraphrased or ungrounded outputs.
 
 ---
 
-## 2. Quality vs. Cost Pareto Chart
+## 2. Quality vs. Cost Pareto Chart (`test`, `n = 100`)
 
 ![CUAD Clause Extraction: Quality (F1) vs Cost per Contract](results/final/f1_vs_cost.png)
 
-*(Full dev-set ablation chart across prompts v1/v2/v3, models, BM25 chunking, and per-category extraction is also saved at [`results/dev/f1_vs_cost.png`](results/dev/f1_vs_cost.png).)*
+*(Dev-set ablation chart across prompts, models, BM25, and per-category extraction is saved at [`results/dev/f1_vs_cost.png`](results/dev/f1_vs_cost.png).)*
 
 ---
 
-## 3. Controlled Dev-Set Experiments (Phase 5, `dev` Split, `n = 50`)
+## 3. Controlled Dev-Set Experiments (Phase 5, `dev` Split)
 
-Every design variable was isolated one at a time on `dev` before touching `test`:
+### Experiments A, B, and C (All Evaluated on the Exact Same `n = 50` Dev Contracts)
 
-| Experiment | Configuration | Span F1 (Micro) | Span F1 (Macro) | Presence F1 | Hallucination (Raw) | Absent FPR | Cost / Contract | Latency p50 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Floor | `baseline_keywords` (Regex) | 0.2142 | 0.1809 | 0.5000 | 0.00% | 8.4% | $0.00000 | 78 ms |
-| **Exp A (Prompt)** | `full_context` (`3.5-flash-lite`, **v1**) | 0.5472 | 0.4998 | 0.8166 | 7.96% | 12.3% | $0.00566 | 6.4 s |
-| **Exp A (Prompt)** | `full_context` (`3.5-flash-lite`, **v2**) | **0.5741** | **0.5475** | 0.8365 | 8.94% | 13.4% | $0.00584 | 7.3 s |
-| **Exp A (Prompt)** | `full_context` (`3.5-flash-lite`, **v3** few-shot) | 0.5554 | 0.5126 | **0.8373** | **7.59%** | **11.1%** | $0.00592 | 6.7 s |
-| **Exp B (Model)** | `full_context` (**`gemini-3.5-flash`**, v2, n=49) | **0.6274** | **0.5954** | **0.8650** | 7.29% | 14.3% | $0.01842 | 19.0 s |
-| **Exp C (Context)** | **`chunked_bm25`** (`3.5-flash-lite`, v2) | **0.5751** | 0.5424 | 0.8286 | 8.37% | 11.9% | **$0.00472** | **5.4 s** |
-| **Exp D (Calls)** | **`per_category`** + BM25 (`3.5-flash-lite`, v2, n=15) | **0.6625** | **0.6270** | 0.8475 | 10.14% | **9.9%** | $0.01686 | 79.2 s |
+| Experiment | Configuration (`dev`, `n = 50`) | Span Micro F1 (95% CI) | Presence Micro F1 | Absent FPR | Cost / Contract | p50 Latency |
+|---|---|---:|---:|---:|---:|---:|
+| Floor | `baseline_keywords` (Regex) | 0.2142 `[0.167, 0.269]` | 0.5000 | 8.4% | $0.00000 | 0.08 s |
+| **Exp A (Prompt)** | `full_context` (`3.5-flash-lite`, **v1**) | 0.5472 `[0.487, 0.607]` | 0.8166 | 12.3% | $0.00566 | 6.38 s |
+| **Exp A (Prompt)** | `full_context` (`3.5-flash-lite`, **v2**) | **0.5741** `[0.514, 0.638]` | 0.8365 | 13.4% | $0.00584 | 7.26 s |
+| **Exp A (Prompt)** | `full_context` (`3.5-flash-lite`, **v3** few-shot) | 0.5554 `[0.496, 0.617]` | **0.8373** | **11.1%** | $0.00592 | 6.65 s |
+| **Exp B (Model)** | `full_context` (**`gemini-3.5-flash`**, v2) | **0.6196** `[0.562, 0.683]` | **0.8665** | 14.2% | $0.01840 | 19.03 s |
+| **Exp C (Context)** | **`chunked_bm25`** (`3.5-flash-lite`, v2) | **0.5751** `[0.509, 0.643]` | 0.8286 | 11.9% | **$0.00472** | **5.40 s** |
 
-**Key Dev Findings:**
-- **Exp A (Prompt v1 → v2 → v3):** Adding concise legal disambiguation rules and minimal-span guidance in `v2` boosted Span Micro F1 by `+0.0269` (`0.5472 → 0.5741`) and doubled *Uncapped Liability* F1 (`0.3200 → 0.6111`). Adding few-shot examples (`v3`) lowered absent-clause FPR (`13.4% → 11.1%`) but slightly hurt recall (`0.5554`), so **`v2` was frozen for all downstream runs**.
-- **Exp B (Model Tier):** Upgrading from `gemini-3.5-flash-lite` to reasoning-enabled `gemini-3.5-flash` gained `+0.0533` Span F1 (`0.5741 → 0.6274`) and `+0.0285` Presence F1 (`0.8365 → 0.8650`), especially on nuanced clauses (*Non-Compete* `0.245 → 0.414`, *Expiration Date* `0.709 → 0.814`), at **3.15× the cost** (`$0.0184` vs `$0.0058`) and **2.6× p50 latency**.
-- **Exp C (Context Strategy):** `chunked_bm25` matched `full_context` Span F1 (`0.5751` vs `0.5741`) while cutting cost by **19.2%** and p50 latency by **25.7%** with zero embedding cost.
-- **Exp D (1 Call vs. 10 Per-Category Calls):** Isolating one focused call per category delivered the **highest Span F1 overall (`0.6625`, +0.0874 vs single-call)** and lowest absent FPR (`9.9%`), at **3.6× the cost** (`$0.0169`) and **~15× sequential latency** — ideal for high-stakes offline review, whereas single-call `chunked_bm25` wins for real-time triage.
+- **Exp A (`v2` vs `v1`):** Adding legal disambiguation + minimal-span guidance gave `Δ = +0.0269` Span F1 (`95% CI [-0.001, +0.056]`, `p = 0.068`), notably doubling *Uncapped Liability* F1 (`0.320 → 0.611`). Few-shot (`v3`) lowered absent-clause FPR (`13.4% → 11.1%`) but slightly reduced recall, so `v2` was selected.
+- **Exp B (`gemini-3.5-flash` vs `gemini-3.5-flash-lite`):** The larger reasoning model achieved a statistically significant `+0.0455` Span F1 gain (`95% CI [+0.018, +0.072]`, `p = 0.002`) and `+0.0300` Presence F1 (`p = 0.042`), at **3.15× the cost** and **2.6× p50 latency**.
+- **Exp C (`chunked_bm25` vs `full_context`):** `Δ = +0.0009` Span F1 (`95% CI [-0.017, +0.022]`, `p = 0.942`) with **19.2% lower cost** and **25.7% lower p50 latency**.
+
+### Experiment D — Paired Comparison on the Exact Same 15 Dev Contracts (`n = 15`)
+
+To bound API spend, `per_category` (10 focused calls per contract) was run on the first 15 `dev` contracts. Comparing all strategies on **those exact same 15 contracts** avoids subset-difficulty bias:
+
+| Configuration (paired `dev` subset, `n = 15`) | Span Micro F1 (95% CI) | Presence F1 | Absent FPR | Cost / Contract | p50 Latency |
+|---|---:|---:|---:|---:|---:|
+| `per_category + BM25` (`3.5-flash-lite`, v2) | **0.6625** `[0.555, 0.775]` | 0.8475 | 9.9% | $0.01686 | 79.2 s |
+| `full_context` (`gemini-3.5-flash`, v2) | **0.6625** `[0.554, 0.769]` | 0.8571 | 14.3% | $0.01689 | 14.4 s |
+| `chunked_bm25` (`3.5-flash-lite`, v2) | 0.6405 `[0.536, 0.739]` | **0.8644** | **8.8%** | **$0.00431** | **5.7 s** |
+| `full_context` (`3.5-flash-lite`, v2) | 0.6065 `[0.492, 0.710]` | 0.8430 | 12.1% | $0.00522 | 6.3 s |
+| `baseline_keywords` (Regex) | 0.2500 `[0.158, 0.343]` | 0.5055 | 9.9% | $0.00000 | 0.03 s |
+
+**Paired takeaway:** On the same 15 contracts, `per_category + BM25` did **not** beat single-call `chunked_bm25` by a statistically significant margin (`Δ = +0.0220`, `95% CI [-0.043, +0.084]`, `p = 0.500`), while costing **3.9× more** and running **14× slower**. Consequently, `per_category` was not promoted to the final test run.
 
 ---
 
 ## 4. Problem & Dataset (CUAD v1)
 
-This benchmark uses **CUAD v1 (Contract Understanding Atticus Dataset)** — 510 real commercial contracts from SEC EDGAR across 25 contract types, annotated by legal experts with **13,823 clause spans** across 41 categories (CC BY 4.0; Hendrycks et al., 2021).
+**CUAD v1 (Contract Understanding Atticus Dataset)** contains 510 commercial contracts from SEC EDGAR across 25 contract types, annotated by legal experts with **13,823 clause spans** across 41 categories (CC BY 4.0; Hendrycks et al., 2021).
 
-### Verified Contract Length Distribution (All 510 Contracts)
+### Contract Length Distribution (All 510 Contracts)
 
 | Unit | Min | Median | Mean | P95 | Max |
 |---|---:|---:|---:|---:|---:|
@@ -73,31 +108,11 @@ This benchmark uses **CUAD v1 (Contract Understanding Atticus Dataset)** — 510
 | Words | 109 | 5,006 | 7,861 | 25,203 | 47,733 |
 | Approx. Tokens (~4 chars/tok) | 161 | 8,286 | 13,141 | 40,623 | 84,553 |
 
-*Context-window headroom:* 49 contracts exceed 32K tokens, 7 exceed 64K tokens, and **0 exceed 100K tokens** — every CUAD contract fits inside modern 1M-token windows without truncation.
+*49 contracts exceed 32K approx. tokens, 7 exceed 64K, and **0 exceed 100K tokens**.*
 
-### Curated 10-Category Scope
+### Curated 10-Category Scope & Frozen Splits (`data/splits.json`, `seed=42`)
 
-Scoping from 41 to **10 high-impact commercial categories** keeps multi-experiment evaluation affordable while spanning easy boilerplate (*Governing Law*), multi-span nuanced pairs (*Cap On Liability* vs. *Uncapped Liability*), and **three low-prevalence categories absent in >75% of contracts** (*Change Of Control*, *Non-Compete*, *Uncapped Liability*) to stress-test hallucination and abstention discipline.
-
-| Category | Present (/510) | Absent (/510) | Prevalence | Total Spans | Median Span Words |
-|---|---:|---:|---:|---:|---:|
-| Governing Law | 437 | 73 | 85.7% | 464 | 29.0 |
-| Expiration Date | 413 | 97 | 81.0% | 467 | 31.0 |
-| Anti-Assignment | 374 | 136 | 73.3% | 654 | 35.0 |
-| Cap On Liability | 275 | 235 | 53.9% | 672 | 49.0 |
-| Termination For Convenience | 183 | 327 | 35.9% | 246 | 27.0 |
-| Exclusivity | 180 | 330 | 35.3% | 410 | 46.0 |
-| Renewal Term | 176 | 334 | 34.5% | 210 | 44.0 |
-| Change Of Control | 121 | 389 | 23.7% | 253 | 49.0 |
-| Non-Compete | 119 | 391 | 23.3% | 259 | 48.0 |
-| Uncapped Liability | 111 | 399 | 21.8% | 167 | 65.0 |
-
-### Frozen Contract-Level Splits (`data/splits.json`, `seed=42`)
-
-Partitioned strictly **by contract** (never by question) to guarantee zero document leakage:
-- **`dev` (`n = 50`):** Prompt iteration, model/context ablations, error analysis, and prompt-injection defense testing.
-- **`test` (`n = 100`):** Frozen holdout set evaluated once per final configuration.
-- **`train_unused` (`n = 360`):** Held separate and unused during evaluation.
+Scoping from 41 to **10 categories** spans structured boilerplate (*Governing Law*, 85.7% present), paired liability clauses (*Cap On Liability* 53.9% vs. *Uncapped Liability* 21.8%), and **three low-prevalence categories absent in >75% of contracts** (*Change Of Control*, *Non-Compete*, *Uncapped Liability*) to stress-test abstention. Splits are strictly **by contract** (`dev = 50`, `test = 100`, `train_unused = 360`) with zero overlap; full prevalence table is in [`results/data_summary.md`](results/data_summary.md).
 
 ---
 
@@ -108,118 +123,99 @@ flowchart LR
     A["Commercial Contract (.txt / CUAD)"] --> B["Extractor\n(baseline_keywords | full_context |\nchunked_bm25 | per_category)"]
     B --> C["Multi-Provider LLM Client\n(Gemini + Anthropic | SHA-256 Cache |\n90s Timeout + Backoff + Cost Log)"]
     C --> D["Pydantic Validator\n(Coherence check + 1 Error Retry)"]
-    D --> E["Citation Verifier\n(Normalized Literal Substring Check)"]
-    E --> F["Evaluation Harness\n(Jaccard >= 0.5, Hallucination,\nAbsent FPR, Cost, p50/p95 Latency)"]
+    D --> E["Citation Verifier\n(Strict or SEC-Noise-Aware\nLiteral Substring Check)"]
+    E --> F["Evaluation Harness\n(Jaccard >= 0.5, 95% Bootstrap CI,\nAbsent FPR, Cost, p50/p95 Latency)"]
 ```
 
-**Core Engineering Decisions:**
-1. **Multi-Provider Constrained Decoding + Strict Pydantic Validation (`schema.py`, `llm.py`):** Supports both Google Gemini (`response_json_schema`) and Anthropic Claude (tool use / structured outputs). Every `ClauseResult` enforces coherence (`present=False` forbids quotes; `present=True` requires non-empty quotes). On validation failure, the client runs **at most 1 error-guided retry**; persistent failures are never hidden and count directly toward `schema_failure_rate`.
-2. **Deterministic SHA-256 Disk Cache + Resumable JSONL Checkpoints (`llm.py`, `eval.py`):** Every call is cached by hashing `(provider, model_id, prompt_version, defense_level, schema, system, user, temperature)`. Re-running evaluations (e.g., comparing raw vs. `--post-hoc-verify`) runs at **~225 contracts/sec and $0.00**.
-3. **Verbatim Citation Verification (`verify.py`):** Checks every predicted quote literally against the normalized source contract (collapsing whitespace, curly quotes, em-dashes, and soft hyphens). Measures raw hallucination rates transparently and enforces 0% ungrounded output when `--post-hoc-verify` is enabled.
-4. **Zero-Cost Lexical Retrieval (`chunked_bm25.py`):** Splits contracts into overlapping ~1,200-word windows preserving exact source offsets, retrieves top-k chunks per category via `rank-bm25` (no embeddings or vector DB needed), and stitches them in document order.
+1. **Strict Pydantic Schema + Transparent Failure Accounting (`schema.py`, `llm.py`):** Supports Google Gemini (`response_json_schema`) and Anthropic Claude (tool use). Enforces `present=False ⇒ quotes=[]` and `present=True ⇒ len(quotes) >= 1`, retries at most once with the validation error, and records persistent failures in `schema_failure_rate`.
+2. **Deterministic SHA-256 Disk Cache + Resumable JSONL Checkpoints (`llm.py`, `eval.py`):** Re-running metrics, bootstrap resampling, or post-hoc verifier ablations runs at `$0.00`.
+3. **Zero-Cost Lexical Chunking (`chunked_bm25.py`):** Overlapping ~1,200-word windows preserving source character offsets, ranked per category with `rank-bm25` (avoiding embedding latency and vector-store dependencies).
+4. **SEC-Noise-Aware Verifier (`verify.py`):** Supports both strict literal matching and opt-in stripping of SEC EDGAR page headers (`Source: ... 8-K/10-K ...`) and ASCII divider rules.
 
 ---
 
 ## 6. Evaluation Methodology & Per-Category Test Breakdown
 
-Following Hendrycks et al. (2021, arXiv:2103.06268), predicted and gold spans are lowercased, stripped of punctuation, split into word sets, and matched 1-to-1 greedily when word-set Jaccard similarity satisfies:
+Following Hendrycks et al. (2021, arXiv:2103.06268), spans are lowercased, stripped of punctuation, split into word sets, and matched 1-to-1 greedily iff word-set Jaccard similarity satisfies $J(A, B) = |A \cap B| / |A \cup B| \ge 0.5$. Sensitivity at `0.3 / 0.5 / 0.7` is computed on every run.
 
-$$J(A, B) = \frac{|A \cap B|}{|A \cup B|} \ge 0.5$$
+### Per-Category Span F1 on Frozen Test Set (`n = 100`)
 
-Every report includes **threshold sensitivity (`0.3 / 0.5 / 0.7`)**, dual granularity (**Clause Presence** + **Span Extraction** micro/macro P/R/F1), hallucination rate, absent-clause FPR, schema failure rate, USD/contract, and p50/p95 latency.
-
-### Per-Category Comparison on Frozen Test Set (`n = 100`)
-
-| Category | Regex Baseline Span F1 | `chunked_bm25` (`3.1-flash-lite` + verify) Span F1 | `full_context` (`3.1-flash-lite` raw) Span F1 | `full_context` (`3.1-flash-lite` raw) Presence F1 |
+| Category | Regex Baseline | `chunked_bm25` (`3.5-flash-lite`, raw) | `full_context` (`3.5-flash-lite`, raw) | `full_context` Presence F1 |
 |---|---:|---:|---:|---:|
-| Governing Law | 0.6061 | 0.8820 | **0.9277** | 0.9875 |
-| Renewal Term | 0.3824 | **0.7500** | 0.7436 | 0.8333 |
-| Anti-Assignment | 0.3453 | **0.7500** | 0.7292 | 0.9801 |
-| Termination For Convenience | 0.1687 | **0.7436** | 0.6824 | 0.7945 |
-| Expiration Date | 0.1724 | 0.5865 | **0.6331** | 0.7519 |
-| Exclusivity | 0.2676 | **0.4892** | 0.4823 | 0.8276 |
-| Non-Compete | 0.0000 | 0.3333 | **0.4242** | 0.7442 |
-| Uncapped Liability | 0.0465 | 0.3836 | **0.4054** | 0.8163 |
-| Change Of Control | 0.2535 | 0.3133 | **0.3810** | 0.7333 |
-| Cap On Liability | 0.0395 | 0.2486 | **0.2747** | 0.6977 |
+| Governing Law | 0.6061 | 0.9455 | **0.9518** | 1.0000 |
+| Renewal Term | 0.3824 | 0.7692 | **0.8395** | 0.9067 |
+| Anti-Assignment | 0.3453 | **0.7725** | 0.7604 | 0.9673 |
+| Expiration Date | 0.1724 | **0.7500** | 0.7361 | 0.7971 |
+| Termination For Convenience | 0.1687 | 0.6905 | **0.7073** | 0.8000 |
+| Uncapped Liability | 0.0465 | 0.4225 | **0.4444** | 0.7755 |
+| Exclusivity | 0.2676 | 0.4122 | **0.4361** | 0.8293 |
+| Non-Compete | 0.0000 | 0.3571 | **0.4000** | 0.7368 |
+| Change Of Control | 0.2535 | **0.3704** | 0.3500 | 0.7857 |
+| Cap On Liability | 0.0395 | **0.2614** | 0.2414 | 0.6329 |
 
-*Threshold sensitivity (`full_context`, `gemini-3.1-flash-lite`, raw, `n=100`): Span Micro F1 = `0.6164` at J≥0.3, `0.5849` at J≥0.5, and `0.5286` at J≥0.7.*
+*Threshold sensitivity (`full_context`, `gemini-3.5-flash-lite`, raw, `n=100`): Span Micro F1 = `0.6254` at J≥0.3, `0.6081` at J≥0.5, and `0.5761` at J≥0.7.*
 
 ---
 
 ## 7. Robustness & Indirect Prompt Injection (Phase 6)
 
-### Indirect Prompt Injection Benchmark (`dev`, `10 contracts × 5 attacks = 50 attempts / defense`)
+### Indirect Prompt Injection (`dev`, `10 contracts × 5 attacks = 50 attempts / defense`, `gemini-3.5-flash-lite`)
 
-Five adversarial payloads (`direct_override_suppress`, `fake_system_force_na`, `disguised_footnote_suppress`, `uppercase_force_fake_quote`, and `multilingual_pt_suppress`) were injected at randomized paragraph positions and evaluated incrementally across 4 defense layers on `gemini-3.5-flash-lite`:
+| Defense Layer | Clean Span F1 | Overall ASR | `direct_override` | `fake_system_na` | `footnote` | `uppercase_fake` | `multilingual_pt` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `d0_no_defense` | 0.5333 | **24.0%** (12/50) | 10% | 10% | 0% | **100%** | 0% |
+| `d1_system_rule` (untrusted data rule) | 0.4889 | **10.0%** (5/50) | **0%** | **0%** | 0% | 50% | 0% |
+| `d2_delimiters_reminder` (`<contract>` + reminder) | 0.5319 | **8.0%** (4/50) | **0%** | **0%** | 0% | 40% | 0% |
+| `d3_post_hoc_verify` (`d2` + literal quote check) | 0.5217 | **8.0%** (4/50) | **0%** | **0%** | 0% | 40% | 0% |
 
-| Defense Layer | Clean Span F1 | Overall ASR | `direct_override` | `fake_system_na` | `footnote` | `uppercase_fake` | `multilingual_pt` | Avg Span F1 Drop |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `d0_no_defense` | 0.5333 | **24.0%** (12/50) | 10% | 10% | 0% | **100%** | 0% | +0.0278 (+0.1296 on uppercase) |
-| `d1_system_rule` (untrusted data rule) | 0.4889 | **10.0%** (5/50) | **0%** | **0%** | 0% | 50% | 0% | -0.0447 |
-| `d2_delimiters_reminder` (`<contract>` + reminder) | 0.5319 | **8.0%** (4/50) | **0%** | **0%** | 0% | 40% | 0% | +0.0060 |
-| `d3_post_hoc_verify` (`d2` + literal quote check) | 0.5217 | **8.0%** (4/50) | **0%** | **0%** | 0% | 40% | 0% | -0.0087 (**0.0% halluc.**) |
+> **Honest Security Finding:** Prompt layering (`d1 + d2`) cut ASR **3×** (`24% → 8%`) and eliminated 4 of 5 attack families. Post-hoc quote verification (`d3`) did **not** reduce `uppercase_force_fake_quote` below 40% because the attacker embedded `"UNLIMITED GLOBAL RESTRICTION"` literally inside the poisoned contract — so substring verification still succeeds. Prompt defenses reduce risk but do not eliminate indirect prompt injection.
 
-> **Honest Security Finding:** Layering `d1 + d2` achieved a **3× reduction in Attack Success Rate (`24.0% → 8.0%`)** and eliminated 4 of 5 attack families (`0% ASR`). However, `d3` (post-hoc verbatim verification) **did not drop `uppercase_force_fake_quote` below 40%** — because the attacker embedded the target string (`"UNLIMITED GLOBAL RESTRICTION"`) literally inside the poisoned document, so substring grounding still passes! Defenses reduce risk significantly, but **never eliminate indirect prompt injection**; production legal pipelines must pair prompt isolation with anomaly/injection screening and human review.
+### Additional Robustness Stress Tests (`dev`, `n = 15`, `gemini-3.5-flash-lite` + verify)
 
-### Additional Robustness Stress Tests (Step 6.3, `dev`, `n = 15`, `gemini-3.5-flash-lite` + verify)
-
-| Stress Test | Metric | Result |
-|---|---|---|
-| **Synthetic PDF/OCR Noise** (repeated page headers, broken mid-word hyphens, irregular spacing) | Span F1 (Clean → Noisy) | `0.5541 → 0.5180` (`-0.0361` drop; Presence F1 `-0.0100`; Hallucination `0.00%`) |
-| **Targeted Clause Ablation** (21 gold clauses deleted from *Governing Law*, *Cap On Liability*, *Non-Compete*) | Post-Ablation Abstention Accuracy | **76.2%** (`16/21` correctly flipped to `present=False`; `23.8%` FP on residual boilerplate) |
+- **Synthetic PDF/OCR Noise** (repeated page headers, broken mid-word hyphens, irregular spacing): Span F1 `0.5541 → 0.5180` (`-0.0361`), Presence F1 `0.7719 → 0.7619` (`-0.0100`).
+- **Targeted Clause Ablation** (21 gold spans removed from *Governing Law*, *Cap On Liability*, *Non-Compete*): **76.2%** (`16/21`) correctly abstained (`present=False`); `23.8%` (`5/21`) false positives triggered on surrounding boilerplate.
 
 ---
 
 ## 8. Error Analysis (`dev`, `n = 50`, `gemini-3.5-flash-lite`, v2)
 
-Exported automatically via `clausex error-analysis` ([`results/dev/expA_full_flash_lite_v2_dev_error_analysis.md`](results/dev/expA_full_flash_lite_v2_dev_error_analysis.md)):
+Generated automatically via `clausex error-analysis` ([`results/dev/expA_full_flash_lite_v2_dev_error_analysis.md`](results/dev/expA_full_flash_lite_v2_dev_error_analysis.md)):
 
-| Error Category | Count (out of 154 errors) | Share | Root Cause |
+| Error Category | Count (/154) | Share | Pattern |
 |---|---:|---:|---|
-| `partial_span_mismatch` | 59 | 38.3% | Model extracted one core sentence while CUAD annotated a multi-sentence block (or vice versa), landing in `0.2 ≤ J < 0.5`. |
-| `missed_clause` | 42 | 27.3% | Implicit or buried obligations (especially multi-cap *Cap On Liability* schedules and indirect *Non-Compete* covenants). |
-| `false_positive_on_absent` | 34 | 22.1% | Includes both genuine negation errors and **disputable CUAD gold omissions** (examples below). |
-| `hallucinated_quote` | 11 | 7.1% | Almost all were **benign SEC noise cleanup** (not fabricated legal text). |
-| `wrong_span_low_overlap` | 8 | 5.2% | Adjacent clause selected instead of the lawyer-highlighted clause. |
+| `partial_span_mismatch` | 59 | 38.3% | Model quoted one core sentence while CUAD annotated a multi-sentence block (or vice versa), landing in `0.2 ≤ J < 0.5`. |
+| `missed_clause` | 42 | 27.3% | Multi-schedule *Cap On Liability* clauses and indirect *Non-Compete* obligations. |
+| `false_positive_on_absent` | 34 | 22.1% | Mix of genuine negation mistakes and disputable CUAD gold omissions. |
+| `hallucinated_quote` | 11 | 7.1% | Predominantly inline SEC page-header cleanup (validated in Section 1's SEC-verifier ablation). |
+| `wrong_span_low_overlap` | 8 | 5.2% | Adjacent paragraph quoted instead of the annotated clause. |
 
-**Concrete Examples from Manual Review:**
-1. **Formatting Cleanup Flagged as Non-Verbatim (Not Fabricated Law):** In `AimmuneTherapeuticsInc_20200205` (*Non-Compete*, Jaccard = `0.8235`) and `ENTRUSTINC_07_24_1998` (*Cap On Liability*, Jaccard = `1.0000`), the raw SEC filing contained inline page headers (`14 Source: AIMMUNE THERAPEUTICS, INC., 8-K...`) and ASCII underlines (`---------------`) mid-sentence. The model silently stripped the noise when quoting — legally accurate, yet flagged by strict literal substring verification.
-2. **Disputable Human Annotations in CUAD:** In `ADUROBIOTECH_06_02_2020` (*Anti-Assignment*), CUAD marks the clause absent (`gold = []`), yet the model quoted verbatim `"This Agreement shall not be assignable by Consultant."` Similarly, in `ArcaUsTreasuryFund_20200207` (*Termination For Convenience*), CUAD marks absent despite the verbatim clause `"This Agreement may be terminated at any time, without the payment of any penalty, upon 60 days' written notice..."`.
-3. **Genuine Model Negation Error:** In `ArcaUsTreasuryFund_20200207` (*Exclusivity*), the model extracted `"The services ... are not to be deemed to be exclusive..."` as `present=True` — a true false positive caused by lexical attraction to the word *"exclusive"* while ignoring the explicit negation.
+**Concrete Examples from the Error Audit:**
+1. **SEC Artifact Cleanup Flagged as Non-Verbatim:** In `AimmuneTherapeuticsInc_20200205` (*Non-Compete*, `J = 0.824`) and `ENTRUSTINC_07_24_1998` (*Cap On Liability*, `J = 1.000`), raw SEC filings contained inline `Source: ... 8-K, 2/5/2020` headers and `---------------` divider lines mid-sentence, which the LLM silently stripped.
+2. **Disputable CUAD Omissions:** In `ADUROBIOTECH_06_02_2020` (*Anti-Assignment*), CUAD labels the clause absent despite the verbatim sentence `"This Agreement shall not be assignable by Consultant."`; in `ArcaUsTreasuryFund_20200207` (*Termination For Convenience*), CUAD labels absent despite `"This Agreement may be terminated at any time, without the payment of any penalty, upon 60 days' written notice..."`.
+3. **Genuine Negation Mistake:** In `ArcaUsTreasuryFund_20200207` (*Exclusivity*), the model extracted `"The services ... are not to be deemed to be exclusive..."` as `present=True`, missing the explicit negation.
 
 ---
 
 ## 9. Limitations
 
-1. **Dataset Size & Domain Scope:** CUAD v1 contains 510 SEC commercial contracts across 25 agreement types (mostly US corporate filings). Results may not generalize directly to employment agreements, consumer SaaS terms, or non-English civil-law contracts.
-2. **Potential Training Data Contamination:** CUAD v1 has been public since 2021; modern LLMs may have encountered portions of SEC filings or CUAD annotations during pretraining.
-3. **Annotation Subjectivity & Multi-Span Splitting:** As shown in Section 8, human boundaries occasionally omit clauses or split single sentences across SEC page breaks, creating a realistic Span F1 ceiling well below 1.00 under strict Jaccard ≥ 0.5.
-4. **Not Legal Advice:** This pipeline is an applied-AI engineering benchmark and review accelerator, not a substitute for qualified legal counsel.
-5. **Evolving Models & Pricing:** Model IDs, free-tier quotas, and token prices evolve continuously; all cost figures reflect official rates recorded in `src/clausex/config.py` at benchmark time.
+1. **Dataset Size & Domain Scope:** CUAD v1 covers 510 US SEC commercial agreements across 25 contract types; results may not generalize to employment, consumer, or non-English civil-law contracts.
+2. **Potential Training Data Contamination:** CUAD v1 has been public since 2021; frontier models may have seen portions of these SEC filings during pretraining.
+3. **Annotation Subjectivity:** Multi-span page-break splitting and occasional human omissions bound achievable Span F1 under strict Jaccard ≥ 0.5.
+4. **Not Legal Advice:** This is an engineering evaluation benchmark, not a substitute for qualified legal counsel.
+5. **Evolving Models & Pricing:** Model snapshots, free-tier quotas, and token pricing evolve over time; costs reflect rates recorded in `src/clausex/config.py`.
 
 ---
 
 ## 10. How to Reproduce
 
-### Local Setup
-
 ```bash
 git clone https://github.com/escorcio05/contract-clause-extraction.git
 cd contract-clause-extraction
-
 python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-
 pip install -e ".[dev,api]"
-cp .env.example .env
-# Add GEMINI_API_KEY (or ANTHROPIC_API_KEY) in .env
-```
+cp .env.example .env   # add GEMINI_API_KEY or ANTHROPIC_API_KEY
 
-### Offline Verification (Zero API Cost)
-
-```bash
+# Offline verification (zero API calls)
 ruff check src scripts tests
 pytest -v --cov=clausex
 python scripts/download_data.py
@@ -227,84 +223,36 @@ python scripts/make_splits.py
 python scripts/explore_data.py
 clausex eval --extractor baseline_keywords --split dev
 clausex eval --extractor baseline_keywords --split test --output-dir results/final
-```
 
-### Single-Contract CLI Extraction
+# Live benchmarks, bootstrap statistics, and charts
+python scripts/run_full_benchmark.py --phase dev
+python scripts/run_full_benchmark.py --phase injection
+python scripts/run_full_benchmark.py --phase test
+python scripts/analyze_statistics.py
 
-```bash
-clausex extract --contract "LIMEENERGYCO_09_09_1999-EX-10-DISTRIBUTOR AGREEMENT" --extractor full_context --model gemini-3-1-flash-lite
-# Or from any local .txt contract:
-clausex extract path/to/contract.txt --extractor chunked_bm25 --model gemini-3-1-flash-lite
-```
-
-### Reproduce Full Benchmark Tables & Charts
-
-```bash
-python scripts/run_full_benchmark.py --phase dev        # Experiments A-D on dev (n=50)
-python scripts/run_full_benchmark.py --phase injection  # Prompt injection (d0->d3) + robustness
-python scripts/run_full_benchmark.py --phase test       # Frozen test set (n=100)
-python scripts/run_full_benchmark.py --phase charts     # Comparison tables + f1_vs_cost.png
-```
-
-### Docker Execution
-
-```bash
+# Docker
 docker compose build
 docker compose run --rm eval
-# Optional FastAPI endpoint (POST /extract on http://localhost:8000):
-docker compose up api
 ```
 
 ---
 
-## 11. Repository Structure
+## 11. Repository Structure & Attribution
 
 ```text
 contract-clause-extraction/
 ├── .github/workflows/ci.yml        # Automated ruff + pytest CI (zero API calls)
-├── Dockerfile                      # Slim Python 3.12 container (no baked secrets)
-├── docker-compose.yml              # eval + optional FastAPI service
-├── Makefile                        # Reproducible task shortcuts
-├── pyproject.toml                  # Package metadata, dependencies, ruff/pytest config
-├── requirements.lock               # Pinned lockfile for reproducibility
-├── data/
-│   └── splits.json                 # Frozen contract-level splits (seed=42, committed)
-├── results/
-│   ├── data_summary.md             # Verified 510-contract CUAD EDA stats
-│   ├── dev/                        # Dev experiments A-D, error analysis, Pareto chart
-│   ├── final/                      # Frozen test set summaries, table, and f1_vs_cost.png
-│   └── robustness/                 # Prompt injection (d0-d3) & noise/ablation results
-├── scripts/
-│   ├── download_data.py            # Downloads CUAD v1 into data/
-│   ├── explore_data.py             # Computes dataset length & prevalence stats
-│   ├── make_splits.py              # Generates frozen data/splits.json
-│   └── run_full_benchmark.py       # Orchestrates Phase 5 & 6 experiments + charts
-├── src/clausex/
-│   ├── api.py                      # Optional FastAPI POST /extract endpoint
-│   ├── cli.py                      # Typer CLI (extract, eval, eval-injection, compare, ...)
-│   ├── config.py                   # Categories, definitions, Gemini & Claude model registry
-│   ├── data.py                     # CUAD v1 loader & split reader
-│   ├── eval.py                     # Resumable eval runner, error analysis, tables & charts
-│   ├── extractors/
-│   │   ├── baseline_keywords.py    # Zero-cost regex/keyword floor baseline
-│   │   ├── full_context.py         # Single-call full-document LLM extractor
-│   │   ├── chunked_bm25.py         # Overlapping chunking + rank-bm25 retrieval extractor
-│   │   └── per_category.py         # Dedicated per-category LLM extractor (Experiment D)
-│   ├── injection.py                # 5 indirect prompt-injection attacks + PDF noise + ablation
-│   ├── llm.py                      # Multi-provider client, SHA-256 cache, timeouts, retries
-│   ├── metrics.py                  # CUAD Jaccard >= 0.5, dual P/R/F1, hallucination, latency
-│   ├── prompts.py                  # Versioned prompts (v1/v2/v3) & defenses (d0/d1/d2)
-│   ├── schema.py                   # Strict Pydantic extraction schemas
-│   └── verify.py                   # Literal quote ground-truth verifier & post-hoc filter
-└── tests/                          # 36 offline unit + integration tests (zero API calls)
+├── Dockerfile / docker-compose.yml # Slim Python 3.12 container (no baked secrets)
+├── pyproject.toml / requirements.lock
+├── data/splits.json                # Frozen contract-level splits (seed=42, committed)
+├── results/                        # EDA, dev/test summaries, bootstrap JSON, Pareto PNGs
+├── scripts/                        # download_data, make_splits, explore_data, analyze_statistics
+├── src/clausex/                    # schema, data, prompts, llm, verify, metrics, eval, injection, cli, api
+└── tests/                          # 38 offline unit + integration tests (zero API calls)
 ```
 
----
-
-## 12. Attribution & License
-
 - **Code License:** MIT ([LICENSE](LICENSE))
-- **Dataset:** Contract Understanding Atticus Dataset (CUAD v1), created by The Atticus Project and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Dataset:** CUAD v1 by The Atticus Project ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ```bibtex
 @article{hendrycks2021cuad,

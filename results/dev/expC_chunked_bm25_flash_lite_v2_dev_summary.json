@@ -292,5 +292,19 @@
   },
   "run_label": "expC_chunked_bm25_flash_lite_v2_dev",
   "extractor": "chunked_bm25_gemini-flash-lite_v2",
-  "split": "dev"
+  "split": "dev",
+  "bootstrap_95_ci": {
+    "n_contracts": 50,
+    "n_bootstrap": 1000,
+    "span_micro_f1": {
+      "mean": 0.5775,
+      "ci_low": 0.5093,
+      "ci_high": 0.6425
+    },
+    "presence_micro_f1": {
+      "mean": 0.8286,
+      "ci_low": 0.802,
+      "ci_high": 0.8538
+    }
+  }
 }

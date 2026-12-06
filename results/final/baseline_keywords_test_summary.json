@@ -292,5 +292,19 @@
   },
   "run_label": "baseline_keywords_test",
   "extractor": "baseline_keywords",
-  "split": "test"
+  "split": "test",
+  "bootstrap_95_ci": {
+    "n_contracts": 100,
+    "n_bootstrap": 1000,
+    "span_micro_f1": {
+      "mean": 0.253,
+      "ci_low": 0.2132,
+      "ci_high": 0.2946
+    },
+    "presence_micro_f1": {
+      "mean": 0.4914,
+      "ci_low": 0.4383,
+      "ci_high": 0.5391
+    }
+  }
 }

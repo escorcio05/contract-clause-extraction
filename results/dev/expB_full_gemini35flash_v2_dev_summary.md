@@ -4,36 +4,36 @@
 
 | Metric | Value |
 |---|---:|
-| Contracts evaluated | 49 / 49 (skipped: 0) |
-| **Span Micro F1** (Jaccard >= 0.5) | **0.6274** (P=0.7976, R=0.5171) |
-| **Span Macro F1** (Jaccard >= 0.5) | **0.5954** (P=0.7497, R=0.5310) |
-| **Presence Micro F1** | **0.8650** (P=0.8471, R=0.8836) |
-| **Presence Macro F1** | **0.8268** (P=0.8140, R=0.8888) |
-| Hallucination rate | 7.29% (18/247 quotes) |
-| Absent-clause FP rate | 14.34% (37/258) |
-| Schema failure rate | 0.00% (0/49) |
-| Cost per contract | $0.01842 (total: $0.9026) |
-| Latency p50 / p95 | 19005.1 ms / 157370.6 ms |
+| Contracts evaluated | 50 / 50 (skipped: 0) |
+| **Span Micro F1** (Jaccard >= 0.5) | **0.6196** (P=0.7984, R=0.5063) |
+| **Span Macro F1** (Jaccard >= 0.5) | **0.5914** (P=0.7522, R=0.5254) |
+| **Presence Micro F1** | **0.8665** (P=0.8508, R=0.8828) |
+| **Presence Macro F1** | **0.8300** (P=0.8198, R=0.8887) |
+| Hallucination rate | 7.11% (18/253 quotes) |
+| Absent-clause FP rate | 14.18% (37/261) |
+| Schema failure rate | 0.00% (0/50) |
+| Cost per contract | $0.01840 (total: $0.9198) |
+| Latency p50 / p95 | 19025.2 ms / 189798.3 ms |
 
 ## Per-Category Breakdown
 
 | Category | Presence F1 | Span P | Span R | Span F1 | Absent FPR | Hallucination |
 |---|---:|---:|---:|---:|---:|---:|
-| Governing Law | 0.9885 | 0.9773 | 0.9348 | 0.9556 | 16.7% | 6.8% |
-| Expiration Date | 0.9351 | 0.9211 | 0.7292 | 0.8140 | 11.1% | 7.9% |
-| Anti-Assignment | 0.9730 | 0.9211 | 0.5469 | 0.6863 | 15.4% | 10.5% |
-| Cap On Liability | 0.5263 | 0.7273 | 0.1702 | 0.2759 | 4.5% | 9.1% |
-| Termination For Convenience | 0.8947 | 0.9091 | 0.6452 | 0.7547 | 6.7% | 9.1% |
-| Exclusivity | 0.7778 | 0.5714 | 0.2727 | 0.3692 | 20.6% | 4.8% |
-| Renewal Term | 0.8000 | 0.6000 | 0.6000 | 0.6000 | 12.8% | 0.0% |
-| Change Of Control | 0.7059 | 0.5455 | 0.4444 | 0.4898 | 25.0% | 4.5% |
-| Non-Compete | 0.8667 | 0.8000 | 0.2791 | 0.4138 | 5.9% | 6.7% |
-| Uncapped Liability | 0.8000 | 0.5238 | 0.6875 | 0.5946 | 20.0% | 9.5% |
+| Governing Law | 0.9888 | 0.9778 | 0.9362 | 0.9565 | 16.7% | 6.7% |
+| Expiration Date | 0.9367 | 0.9231 | 0.7347 | 0.8182 | 11.1% | 7.7% |
+| Anti-Assignment | 0.9737 | 0.9231 | 0.5373 | 0.6792 | 15.4% | 10.3% |
+| Cap On Liability | 0.5128 | 0.7273 | 0.1667 | 0.2712 | 4.5% | 9.1% |
+| Termination For Convenience | 0.8947 | 0.9091 | 0.6452 | 0.7547 | 6.5% | 9.1% |
+| Exclusivity | 0.7895 | 0.5909 | 0.2549 | 0.3562 | 20.6% | 4.5% |
+| Renewal Term | 0.8148 | 0.6250 | 0.6250 | 0.6250 | 12.8% | 0.0% |
+| Change Of Control | 0.7222 | 0.5217 | 0.3871 | 0.4444 | 25.0% | 4.3% |
+| Non-Compete | 0.8667 | 0.8000 | 0.2791 | 0.4138 | 5.7% | 6.7% |
+| Uncapped Liability | 0.8000 | 0.5238 | 0.6875 | 0.5946 | 19.4% | 9.5% |
 
 ## Jaccard Threshold Sensitivity
 
 | Jaccard Threshold | Span Micro P | Span Micro R | Span Micro F1 | Span Macro F1 |
 |---:|---:|---:|---:|---:|
-| >= 0.3 | 0.8097 | 0.5249 | 0.6369 | 0.6083 |
-| >= 0.5 | 0.7976 | 0.5171 | 0.6274 | 0.5954 |
-| >= 0.7 | 0.7692 | 0.4987 | 0.6051 | 0.5713 |
+| >= 0.3 | 0.8103 | 0.5138 | 0.6288 | 0.6039 |
+| >= 0.5 | 0.7984 | 0.5063 | 0.6196 | 0.5914 |
+| >= 0.7 | 0.7708 | 0.4887 | 0.5982 | 0.5681 |

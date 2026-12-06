@@ -292,5 +292,19 @@
   },
   "run_label": "full_context_gemini31_flash_lite_v2_raw_test",
   "extractor": "full_context_gemini-3-1-flash-lite_v2",
-  "split": "test"
+  "split": "test",
+  "bootstrap_95_ci": {
+    "n_contracts": 100,
+    "n_bootstrap": 1000,
+    "span_micro_f1": {
+      "mean": 0.5852,
+      "ci_low": 0.5513,
+      "ci_high": 0.6235
+    },
+    "presence_micro_f1": {
+      "mean": 0.8454,
+      "ci_low": 0.8199,
+      "ci_high": 0.8695
+    }
+  }
 }

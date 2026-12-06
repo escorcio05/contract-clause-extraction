@@ -292,5 +292,19 @@
   },
   "run_label": "baseline_keywords_dev",
   "extractor": "baseline_keywords",
-  "split": "dev"
+  "split": "dev",
+  "bootstrap_95_ci": {
+    "n_contracts": 50,
+    "n_bootstrap": 1000,
+    "span_micro_f1": {
+      "mean": 0.2149,
+      "ci_low": 0.167,
+      "ci_high": 0.2693
+    },
+    "presence_micro_f1": {
+      "mean": 0.4983,
+      "ci_low": 0.4253,
+      "ci_high": 0.5666
+    }
+  }
 }

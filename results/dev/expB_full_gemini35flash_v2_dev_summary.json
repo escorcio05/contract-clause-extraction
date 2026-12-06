@@ -1,130 +1,130 @@
 {
   "threshold": 0.5,
-  "num_contracts": 49,
-  "num_evaluated": 49,
+  "num_contracts": 50,
+  "num_evaluated": 50,
   "skipped_too_long": 0,
   "schema_failures": 0,
   "schema_failure_rate": 0.0,
   "presence_micro": {
-    "precision": 0.8471,
-    "recall": 0.8836,
-    "f1": 0.865
+    "precision": 0.8508,
+    "recall": 0.8828,
+    "f1": 0.8665
   },
   "presence_macro": {
-    "precision": 0.814,
-    "recall": 0.8888,
-    "f1": 0.8268
+    "precision": 0.8198,
+    "recall": 0.8887,
+    "f1": 0.83
   },
   "span_micro": {
-    "precision": 0.7976,
-    "recall": 0.5171,
-    "f1": 0.6274
+    "precision": 0.7984,
+    "recall": 0.5063,
+    "f1": 0.6196
   },
   "span_macro": {
-    "precision": 0.7497,
-    "recall": 0.531,
-    "f1": 0.5954
+    "precision": 0.7522,
+    "recall": 0.5254,
+    "f1": 0.5914
   },
-  "hallucination_rate": 0.0729,
-  "total_quotes": 247,
+  "hallucination_rate": 0.0711,
+  "total_quotes": 253,
   "hallucinated_quotes": 18,
-  "absent_fp_rate": 0.1434,
+  "absent_fp_rate": 0.1418,
   "absent_fp_count": 37,
-  "absent_total_count": 258,
-  "total_cost_usd": 0.902603,
-  "cost_per_contract_usd": 0.01842,
-  "total_input_tokens": 707050,
-  "total_output_tokens": 183026,
-  "latency_p50_ms": 19005.14,
-  "latency_p95_ms": 157370.56,
+  "absent_total_count": 261,
+  "total_cost_usd": 0.919789,
+  "cost_per_contract_usd": 0.018396,
+  "total_input_tokens": 717673,
+  "total_output_tokens": 186984,
+  "latency_p50_ms": 19025.15,
+  "latency_p95_ms": 189798.3,
   "cached_contracts": 0,
   "per_category": {
     "Governing Law": {
       "presence": {
-        "precision": 0.9773,
+        "precision": 0.9778,
         "recall": 1.0,
-        "f1": 0.9885,
-        "tp": 43,
+        "f1": 0.9888,
+        "tp": 44,
         "fp": 1,
         "fn": 0,
         "tn": 5
       },
       "span": {
-        "precision": 0.9773,
-        "recall": 0.9348,
-        "f1": 0.9556,
-        "tp": 43,
+        "precision": 0.9778,
+        "recall": 0.9362,
+        "f1": 0.9565,
+        "tp": 44,
         "fp": 1,
         "fn": 3
       },
       "absent_fp_rate": 0.1667,
-      "hallucination_rate": 0.0682,
-      "total_quotes": 44,
+      "hallucination_rate": 0.0667,
+      "total_quotes": 45,
       "hallucinated_quotes": 3
     },
     "Expiration Date": {
       "presence": {
-        "precision": 0.973,
-        "recall": 0.9,
-        "f1": 0.9351,
-        "tp": 36,
+        "precision": 0.9737,
+        "recall": 0.9024,
+        "f1": 0.9367,
+        "tp": 37,
         "fp": 1,
         "fn": 4,
         "tn": 8
       },
       "span": {
-        "precision": 0.9211,
-        "recall": 0.7292,
-        "f1": 0.814,
-        "tp": 35,
+        "precision": 0.9231,
+        "recall": 0.7347,
+        "f1": 0.8182,
+        "tp": 36,
         "fp": 3,
         "fn": 13
       },
       "absent_fp_rate": 0.1111,
-      "hallucination_rate": 0.0789,
-      "total_quotes": 38,
+      "hallucination_rate": 0.0769,
+      "total_quotes": 39,
       "hallucinated_quotes": 3
     },
     "Anti-Assignment": {
       "presence": {
-        "precision": 0.9474,
+        "precision": 0.9487,
         "recall": 1.0,
-        "f1": 0.973,
-        "tp": 36,
+        "f1": 0.9737,
+        "tp": 37,
         "fp": 2,
         "fn": 0,
         "tn": 11
       },
       "span": {
-        "precision": 0.9211,
-        "recall": 0.5469,
-        "f1": 0.6863,
-        "tp": 35,
+        "precision": 0.9231,
+        "recall": 0.5373,
+        "f1": 0.6792,
+        "tp": 36,
         "fp": 3,
-        "fn": 29
+        "fn": 31
       },
       "absent_fp_rate": 0.1538,
-      "hallucination_rate": 0.1053,
-      "total_quotes": 38,
+      "hallucination_rate": 0.1026,
+      "total_quotes": 39,
       "hallucinated_quotes": 4
     },
     "Cap On Liability": {
       "presence": {
         "precision": 0.9091,
-        "recall": 0.3704,
-        "f1": 0.5263,
+        "recall": 0.3571,
+        "f1": 0.5128,
         "tp": 10,
         "fp": 1,
-        "fn": 17,
+        "fn": 18,
         "tn": 21
       },
       "span": {
         "precision": 0.7273,
-        "recall": 0.1702,
-        "f1": 0.2759,
+        "recall": 0.1667,
+        "f1": 0.2712,
         "tp": 8,
         "fp": 3,
-        "fn": 39
+        "fn": 40
       },
       "absent_fp_rate": 0.0455,
       "hallucination_rate": 0.0909,
@@ -139,7 +139,7 @@
         "tp": 17,
         "fp": 2,
         "fn": 2,
-        "tn": 28
+        "tn": 29
       },
       "span": {
         "precision": 0.9091,
@@ -149,78 +149,78 @@
         "fp": 2,
         "fn": 11
       },
-      "absent_fp_rate": 0.0667,
+      "absent_fp_rate": 0.0645,
       "hallucination_rate": 0.0909,
       "total_quotes": 22,
       "hallucinated_quotes": 2
     },
     "Exclusivity": {
       "presence": {
-        "precision": 0.6667,
-        "recall": 0.9333,
-        "f1": 0.7778,
-        "tp": 14,
+        "precision": 0.6818,
+        "recall": 0.9375,
+        "f1": 0.7895,
+        "tp": 15,
         "fp": 7,
         "fn": 1,
         "tn": 27
       },
       "span": {
-        "precision": 0.5714,
-        "recall": 0.2727,
-        "f1": 0.3692,
-        "tp": 12,
+        "precision": 0.5909,
+        "recall": 0.2549,
+        "f1": 0.3562,
+        "tp": 13,
         "fp": 9,
-        "fn": 32
+        "fn": 38
       },
       "absent_fp_rate": 0.2059,
-      "hallucination_rate": 0.0476,
-      "total_quotes": 21,
+      "hallucination_rate": 0.0455,
+      "total_quotes": 22,
       "hallucinated_quotes": 1
     },
     "Renewal Term": {
       "presence": {
-        "precision": 0.6667,
+        "precision": 0.6875,
         "recall": 1.0,
-        "f1": 0.8,
-        "tp": 10,
+        "f1": 0.8148,
+        "tp": 11,
         "fp": 5,
         "fn": 0,
         "tn": 34
       },
       "span": {
-        "precision": 0.6,
-        "recall": 0.6,
-        "f1": 0.6,
-        "tp": 9,
+        "precision": 0.625,
+        "recall": 0.625,
+        "f1": 0.625,
+        "tp": 10,
         "fp": 6,
         "fn": 6
       },
       "absent_fp_rate": 0.1282,
       "hallucination_rate": 0.0,
-      "total_quotes": 15,
+      "total_quotes": 16,
       "hallucinated_quotes": 0
     },
     "Change Of Control": {
       "presence": {
-        "precision": 0.5714,
-        "recall": 0.9231,
-        "f1": 0.7059,
-        "tp": 12,
+        "precision": 0.5909,
+        "recall": 0.9286,
+        "f1": 0.7222,
+        "tp": 13,
         "fp": 9,
         "fn": 1,
         "tn": 27
       },
       "span": {
-        "precision": 0.5455,
-        "recall": 0.4444,
-        "f1": 0.4898,
+        "precision": 0.5217,
+        "recall": 0.3871,
+        "f1": 0.4444,
         "tp": 12,
-        "fp": 10,
-        "fn": 15
+        "fp": 11,
+        "fn": 19
       },
       "absent_fp_rate": 0.25,
-      "hallucination_rate": 0.0455,
-      "total_quotes": 22,
+      "hallucination_rate": 0.0435,
+      "total_quotes": 23,
       "hallucinated_quotes": 1
     },
     "Non-Compete": {
@@ -231,7 +231,7 @@
         "tp": 13,
         "fp": 2,
         "fn": 2,
-        "tn": 32
+        "tn": 33
       },
       "span": {
         "precision": 0.8,
@@ -241,7 +241,7 @@
         "fp": 3,
         "fn": 31
       },
-      "absent_fp_rate": 0.0588,
+      "absent_fp_rate": 0.0571,
       "hallucination_rate": 0.0667,
       "total_quotes": 15,
       "hallucinated_quotes": 1
@@ -254,7 +254,7 @@
         "tp": 14,
         "fp": 7,
         "fn": 0,
-        "tn": 28
+        "tn": 29
       },
       "span": {
         "precision": 0.5238,
@@ -264,7 +264,7 @@
         "fp": 10,
         "fn": 5
       },
-      "absent_fp_rate": 0.2,
+      "absent_fp_rate": 0.1944,
       "hallucination_rate": 0.0952,
       "total_quotes": 21,
       "hallucinated_quotes": 2
@@ -272,22 +272,36 @@
   },
   "threshold_sensitivity": {
     "0.3": {
-      "span_micro_f1": 0.6369,
-      "span_micro_precision": 0.8097,
-      "span_micro_recall": 0.5249,
-      "span_macro_f1": 0.6083
+      "span_micro_f1": 0.6288,
+      "span_micro_precision": 0.8103,
+      "span_micro_recall": 0.5138,
+      "span_macro_f1": 0.6039
     },
     "0.5": {
-      "span_micro_f1": 0.6274,
-      "span_micro_precision": 0.7976,
-      "span_micro_recall": 0.5171,
-      "span_macro_f1": 0.5954
+      "span_micro_f1": 0.6196,
+      "span_micro_precision": 0.7984,
+      "span_micro_recall": 0.5063,
+      "span_macro_f1": 0.5914
     },
     "0.7": {
-      "span_micro_f1": 0.6051,
-      "span_micro_precision": 0.7692,
-      "span_micro_recall": 0.4987,
-      "span_macro_f1": 0.5713
+      "span_micro_f1": 0.5982,
+      "span_micro_precision": 0.7708,
+      "span_micro_recall": 0.4887,
+      "span_macro_f1": 0.5681
+    }
+  },
+  "bootstrap_95_ci": {
+    "n_contracts": 50,
+    "n_bootstrap": 1000,
+    "span_micro_f1": {
+      "mean": 0.622,
+      "ci_low": 0.5615,
+      "ci_high": 0.6829
+    },
+    "presence_micro_f1": {
+      "mean": 0.8663,
+      "ci_low": 0.8384,
+      "ci_high": 0.8924
     }
   },
   "run_label": "expB_full_gemini35flash_v2_dev",

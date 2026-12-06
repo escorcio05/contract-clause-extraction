@@ -292,5 +292,19 @@
   },
   "run_label": "expA_full_flash_lite_v2_dev",
   "extractor": "full_context_gemini-flash-lite_v2",
-  "split": "dev"
+  "split": "dev",
+  "bootstrap_95_ci": {
+    "n_contracts": 50,
+    "n_bootstrap": 1000,
+    "span_micro_f1": {
+      "mean": 0.5764,
+      "ci_low": 0.514,
+      "ci_high": 0.6377
+    },
+    "presence_micro_f1": {
+      "mean": 0.8364,
+      "ci_low": 0.81,
+      "ci_high": 0.8615
+    }
+  }
 }
