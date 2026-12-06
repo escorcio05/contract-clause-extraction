@@ -201,8 +201,9 @@ Generated automatically via `clausex error-analysis` ([`results/dev/expA_full_fl
 1. **Dataset Size & Domain Scope:** CUAD v1 covers 510 US SEC commercial agreements across 25 contract types; results may not generalize to employment, consumer, or non-English civil-law contracts.
 2. **Potential Training Data Contamination:** CUAD v1 has been public since 2021; frontier models may have seen portions of these SEC filings during pretraining.
 3. **Annotation Subjectivity:** Multi-span page-break splitting and occasional human omissions bound achievable Span F1 under strict Jaccard ≥ 0.5.
-4. **Not Legal Advice:** This is an engineering evaluation benchmark, not a substitute for qualified legal counsel.
-5. **Evolving Models & Pricing:** Model snapshots, free-tier quotas, and token pricing evolve over time; costs reflect rates recorded in `src/clausex/config.py`.
+4. **Evaluation Protocol Transparency:** The `gemini-3.5-flash-lite` `test` runs hit the Google AI Studio Free Tier 500 req/day quota mid-run (at 92/100 for `full_context` and 25/100 for `chunked_bm25`) and were resumed from their saved JSONL checkpoints the next day with identical prompts and parameters. Qualitative error analysis (Section 8) was performed strictly on `dev` (`n = 50`), never on `test`; the SEC-noise-aware post-hoc filter (`strip_sec_noise=True`) was motivated by the `dev` error audit and evaluated post-hoc on the already-cached `test` outputs without re-querying the LLM.
+5. **Not Legal Advice:** This is an engineering evaluation benchmark, not a substitute for qualified legal counsel.
+6. **Evolving Models & Pricing:** Model snapshots, free-tier quotas, and token pricing evolve over time; costs reflect rates recorded in `src/clausex/config.py`.
 
 ---
 
