@@ -14,7 +14,11 @@ from tqdm import tqdm
 from clausex.config import CATEGORIES, RESULTS_DIR
 from clausex.data import ContractRecord, load_split_contracts
 from clausex.extractors import BaseExtractor, ExtractionRun
-from clausex.metrics import evaluate_predictions, match_spans_1to1
+from clausex.metrics import (
+    bootstrap_confidence_intervals,
+    evaluate_predictions,
+    match_spans_1to1,
+)
 from clausex.schema import ContractExtraction
 from clausex.verify import quote_in_contract
 
@@ -289,6 +293,12 @@ def run_evaluation(
         categories=categories,
         threshold=threshold,
     )
+    summary["bootstrap_95_ci"] = bootstrap_confidence_intervals(
+        contracts=contracts,
+        runs=runs,
+        categories=categories,
+        threshold=threshold,
+    )
     summary["run_label"] = label
     summary["extractor"] = extractor.name
     summary["split"] = split
@@ -480,12 +490,16 @@ def _pretty_plot_label(raw: str) -> str:
     mapping = {
         "baseline_keywords_test": "Regex Baseline (test)",
         "baseline_keywords_dev": "Regex Baseline (dev)",
-        "full_context_gemini35_flash_lite_v2_raw_test92": "Gemini 3.5 Flash-Lite\nFull Context (raw, n=92)",
-        "full_context_gemini35_flash_lite_v2_verified_test93": "Gemini 3.5 Flash-Lite\nFull + Verify (n=93)",
+        "full_context_flash_lite_v2_raw_test": "Gemini 3.5 Flash-Lite\nFull Context (raw)",
+        "full_context_flash_lite_v2_strict_verified_test": "Gemini 3.5 Flash-Lite\nFull + Strict Verify",
+        "full_context_flash_lite_v2_sec_verified_test": "Gemini 3.5 Flash-Lite\nFull + SEC Verify",
+        "chunked_bm25_flash_lite_v2_raw_test": "Gemini 3.5 Flash-Lite\nBM25 Chunked (raw)",
+        "chunked_bm25_flash_lite_v2_strict_verified_test": "Gemini 3.5 Flash-Lite\nBM25 + Strict Verify",
+        "chunked_bm25_flash_lite_v2_sec_verified_test": "Gemini 3.5 Flash-Lite\nBM25 + SEC Verify",
         "full_context_gemini31_flash_lite_v2_raw_test": "Gemini 3.1 Flash-Lite\nFull Context (raw)",
-        "full_context_gemini31_flash_lite_v2_verified_test": "Gemini 3.1 Flash-Lite\nFull + Verify",
+        "full_context_gemini31_flash_lite_v2_verified_test": "Gemini 3.1 Flash-Lite\nFull + Strict Verify",
         "chunked_bm25_gemini31_flash_lite_v2_raw_test": "Gemini 3.1 Flash-Lite\nBM25 Chunked (raw)",
-        "chunked_bm25_gemini31_flash_lite_v2_verified_test": "Gemini 3.1 Flash-Lite\nBM25 + Verify",
+        "chunked_bm25_gemini31_flash_lite_v2_verified_test": "Gemini 3.1 Flash-Lite\nBM25 + Strict Verify",
         "expA_full_flash_lite_v1_dev": "3.5 Flash-Lite (v1)",
         "expA_full_flash_lite_v2_dev": "3.5 Flash-Lite (v2)",
         "expA_full_flash_lite_v3_dev": "3.5 Flash-Lite (v3)",
@@ -507,7 +521,16 @@ def plot_f1_vs_cost(summary_paths: list[Path], output_png: Path) -> Path:
     if not rows:
         raise ValueError("No summary JSON files provided to plot.")
 
-    fig, ax = plt.subplots(figsize=(10.5, 6.0), dpi=180)
+    # Load optional 95% bootstrap CIs keyed by run_label
+    ci_by_config: dict[str, tuple[float, float]] = {}
+    for p in summary_paths:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        ci = data.get("bootstrap_95_ci", {}).get("span_micro_f1")
+        if ci:
+            lbl = data.get("run_label", p.stem)
+            ci_by_config[lbl] = (float(ci["ci_low"]), float(ci["ci_high"]))
+
+    fig, ax = plt.subplots(figsize=(10.8, 6.2), dpi=180)
     costs = [r["cost_per_contract_usd"] * 100.0 for r in rows]  # US cents per contract
     span_f1s = [r["span_f1_micro"] for r in rows]
     pres_f1s = [r["presence_f1_micro"] for r in rows]
@@ -533,7 +556,29 @@ def plot_f1_vs_cost(summary_paths: list[Path], output_png: Path) -> Path:
             zorder=2,
         )
 
-    ax.scatter(costs, span_f1s, s=105, color="#1d4ed8", edgecolors="white", linewidth=0.8, label="Span Micro F1 (Jaccard >= 0.5)", zorder=4)
+    # Optional 95% bootstrap CI error bars on Span Micro F1
+    has_ci = False
+    for r, x, y in zip(rows, costs, span_f1s, strict=True):
+        if r["config"] in ci_by_config:
+            lo, hi = ci_by_config[r["config"]]
+            ax.errorbar(
+                x,
+                y,
+                yerr=[[max(0.0, y - lo)], [max(0.0, hi - y)]],
+                fmt="none",
+                ecolor="#93c5fd",
+                elinewidth=1.4,
+                capsize=3,
+                zorder=3,
+            )
+            has_ci = True
+
+    span_label = (
+        "Span Micro F1 (Jaccard >= 0.5, ±95% bootstrap CI)"
+        if has_ci
+        else "Span Micro F1 (Jaccard >= 0.5)"
+    )
+    ax.scatter(costs, span_f1s, s=105, color="#1d4ed8", edgecolors="white", linewidth=0.8, label=span_label, zorder=4)
     ax.scatter(costs, pres_f1s, s=80, marker="^", color="#059669", edgecolors="white", linewidth=0.6, alpha=0.85, label="Presence Micro F1", zorder=3)
 
     # Place non-overlapping annotations by sorting points by (cost, span_f1) and alternating vertical offsets
@@ -546,10 +591,14 @@ def plot_f1_vs_cost(summary_paths: list[Path], output_png: Path) -> Path:
         "baseline_keywords_dev": (12, 10, "left"),
         "chunked_bm25_gemini31_flash_lite_v2_raw_test": (-16, 26, "right"),
         "chunked_bm25_gemini31_flash_lite_v2_verified_test": (-18, -36, "right"),
-        "full_context_gemini31_flash_lite_v2_raw_test": (14, 34, "left"),
-        "full_context_gemini31_flash_lite_v2_verified_test": (14, -44, "left"),
-        "full_context_gemini35_flash_lite_v2_raw_test92": (16, 24, "left"),
-        "full_context_gemini35_flash_lite_v2_verified_test93": (16, -34, "left"),
+        "full_context_gemini31_flash_lite_v2_raw_test": (-18, -56, "right"),
+        "full_context_gemini31_flash_lite_v2_verified_test": (-10, -48, "right"),
+        "chunked_bm25_flash_lite_v2_raw_test": (0, 44, "center"),
+        "chunked_bm25_flash_lite_v2_sec_verified_test": (6, -54, "center"),
+        "chunked_bm25_flash_lite_v2_strict_verified_test": (14, -46, "left"),
+        "full_context_flash_lite_v2_raw_test": (16, 26, "left"),
+        "full_context_flash_lite_v2_sec_verified_test": (16, -24, "left"),
+        "full_context_flash_lite_v2_strict_verified_test": (16, -42, "left"),
         "expC_chunked_bm25_flash_lite_v2_dev": (-14, 24, "right"),
         "expA_full_flash_lite_v2_dev": (16, 36, "left"),
         "expA_full_flash_lite_v3_dev": (20, -24, "left"),

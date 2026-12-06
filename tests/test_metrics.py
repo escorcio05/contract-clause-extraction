@@ -5,7 +5,13 @@ from __future__ import annotations
 from clausex.config import CATEGORIES
 from clausex.data import ContractRecord
 from clausex.extractors import ExtractionRun
-from clausex.metrics import evaluate_predictions, jaccard_similarity, match_spans_1to1
+from clausex.metrics import (
+    bootstrap_confidence_intervals,
+    evaluate_predictions,
+    jaccard_similarity,
+    match_spans_1to1,
+    paired_bootstrap_comparison,
+)
 from clausex.schema import ClauseResult, ContractExtraction
 
 
@@ -163,3 +169,18 @@ def test_all_absent_contracts_no_zero_division() -> None:
     metrics = evaluate_predictions([c], [run])
     assert metrics["absent_fp_rate"] == 0.0
     assert metrics["hallucination_rate"] == 0.0
+
+
+def test_bootstrap_ci_and_paired_comparison() -> None:
+    contracts = _make_sample_contracts() * 5  # 10 contracts
+    oracle_runs = [OracleExtractor().extract(c) for c in contracts]
+    empty_runs = [EmptyExtractor().extract(c) for c in contracts]
+
+    ci = bootstrap_confidence_intervals(contracts, oracle_runs, n_bootstrap=200, seed=42)
+    assert ci["span_micro_f1"]["ci_low"] == 1.0
+    assert ci["span_micro_f1"]["ci_high"] == 1.0
+
+    paired = paired_bootstrap_comparison(contracts, oracle_runs, empty_runs, n_bootstrap=200, seed=42)
+    assert paired["span_micro_f1"]["delta"] == 1.0
+    assert paired["span_micro_f1"]["significant_05"] is True
+    assert paired["span_micro_f1"]["p_value"] == 0.0

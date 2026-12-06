@@ -15,6 +15,7 @@ Implements the CUAD evaluation methodology (Hendrycks et al., 2021, arXiv:2103.0
 
 from __future__ import annotations
 
+import random
 import re
 import string
 from dataclasses import dataclass
@@ -306,3 +307,168 @@ def evaluate_predictions(
         }
     primary["threshold_sensitivity"] = sensitivity
     return primary
+
+
+def _per_contract_counts(
+    contracts: list[ContractRecord],
+    runs: list[ExtractionRun],
+    categories: tuple[str, ...] | list[str] = CATEGORIES,
+    threshold: float = 0.5,
+) -> list[tuple[int, int, int, int, int, int]]:
+    """Precompute per-contract `(span_tp, span_fp, span_fn, pres_tp, pres_fp, pres_fn)` for fast bootstrapping."""
+    rows: list[tuple[int, int, int, int, int, int]] = []
+    for contract, run in zip(contracts, runs, strict=True):
+        s_tp = s_fp = s_fn = p_tp = p_fp = p_fn = 0
+        if run.skipped_too_long or run.schema_failed or run.extraction is None:
+            for cat in categories:
+                gold = contract.gold.get(cat, [])
+                if gold:
+                    p_fn += 1
+                    s_fn += len(gold)
+            rows.append((s_tp, s_fp, s_fn, p_tp, p_fp, p_fn))
+            continue
+
+        pred_map = run.extraction.by_category()
+        for cat in categories:
+            gold = contract.gold.get(cat, [])
+            item = pred_map.get(cat)
+            pred_present = bool(item.present) if item is not None else False
+            pred = list(item.quotes) if (item is not None and pred_present) else []
+
+            if pred_present and gold:
+                p_tp += 1
+            elif pred_present and not gold:
+                p_fp += 1
+            elif not pred_present and gold:
+                p_fn += 1
+
+            tp, fp, fn, _ = match_spans_1to1(pred, gold, threshold=threshold)
+            s_tp += tp
+            s_fp += fp
+            s_fn += fn
+
+        rows.append((s_tp, s_fp, s_fn, p_tp, p_fp, p_fn))
+    return rows
+
+
+def _micro_f1_from_sample(
+    per_contract: list[tuple[int, int, int, int, int, int]],
+    indices: list[int],
+) -> tuple[float, float]:
+    s_tp = s_fp = s_fn = p_tp = p_fp = p_fn = 0
+    for idx in indices:
+        a, b, c, d, e, f = per_contract[idx]
+        s_tp += a
+        s_fp += b
+        s_fn += c
+        p_tp += d
+        p_fp += e
+        p_fn += f
+    span_f1 = (2 * s_tp / (2 * s_tp + s_fp + s_fn)) if (2 * s_tp + s_fp + s_fn) > 0 else 0.0
+    pres_f1 = (2 * p_tp / (2 * p_tp + p_fp + p_fn)) if (2 * p_tp + p_fp + p_fn) > 0 else 0.0
+    return span_f1, pres_f1
+
+
+def bootstrap_confidence_intervals(
+    contracts: list[ContractRecord],
+    runs: list[ExtractionRun],
+    categories: tuple[str, ...] | list[str] = CATEGORIES,
+    threshold: float = 0.5,
+    n_bootstrap: int = 1000,
+    seed: int = 42,
+) -> dict[str, dict[str, float]]:
+    """Compute contract-level 95% bootstrap confidence intervals for micro Span F1 and Presence F1."""
+    n = len(contracts)
+    if n == 0:
+        empty = {"mean": 0.0, "ci_low": 0.0, "ci_high": 0.0}
+        return {"span_micro_f1": empty, "presence_micro_f1": empty}
+
+    per_contract = _per_contract_counts(contracts, runs, categories=categories, threshold=threshold)
+    rng = random.Random(seed)
+    span_samples: list[float] = []
+    pres_samples: list[float] = []
+
+    for _ in range(n_bootstrap):
+        sample_idx = [rng.randrange(n) for _ in range(n)]
+        sf1, pf1 = _micro_f1_from_sample(per_contract, sample_idx)
+        span_samples.append(sf1)
+        pres_samples.append(pf1)
+
+    span_samples.sort()
+    pres_samples.sort()
+
+    def _summarize(vals: list[float]) -> dict[str, float]:
+        lo = vals[int(0.025 * (len(vals) - 1))]
+        hi = vals[int(0.975 * (len(vals) - 1))]
+        mean = sum(vals) / len(vals)
+        return {
+            "mean": round(mean, 4),
+            "ci_low": round(lo, 4),
+            "ci_high": round(hi, 4),
+        }
+
+    return {
+        "n_contracts": n,
+        "n_bootstrap": n_bootstrap,
+        "span_micro_f1": _summarize(span_samples),
+        "presence_micro_f1": _summarize(pres_samples),
+    }
+
+
+def paired_bootstrap_comparison(
+    contracts: list[ContractRecord],
+    runs_a: list[ExtractionRun],
+    runs_b: list[ExtractionRun],
+    categories: tuple[str, ...] | list[str] = CATEGORIES,
+    threshold: float = 0.5,
+    n_bootstrap: int = 1000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Paired contract-level bootstrap test for `metric(runs_a) - metric(runs_b)`.
+
+    Returns point delta, 95% CI of the delta, and two-sided bootstrap p-value.
+    If the 95% CI straddles 0.0, the difference is not statistically distinguishable at alpha=0.05.
+    """
+    n = len(contracts)
+    if n == 0 or len(runs_a) != n or len(runs_b) != n:
+        raise ValueError("contracts, runs_a, and runs_b must have equal non-zero length")
+
+    counts_a = _per_contract_counts(contracts, runs_a, categories=categories, threshold=threshold)
+    counts_b = _per_contract_counts(contracts, runs_b, categories=categories, threshold=threshold)
+
+    all_idx = list(range(n))
+    obs_span_a, obs_pres_a = _micro_f1_from_sample(counts_a, all_idx)
+    obs_span_b, obs_pres_b = _micro_f1_from_sample(counts_b, all_idx)
+
+    rng = random.Random(seed)
+    span_deltas: list[float] = []
+    pres_deltas: list[float] = []
+    for _ in range(n_bootstrap):
+        sample_idx = [rng.randrange(n) for _ in range(n)]
+        sa, pa = _micro_f1_from_sample(counts_a, sample_idx)
+        sb, pb = _micro_f1_from_sample(counts_b, sample_idx)
+        span_deltas.append(sa - sb)
+        pres_deltas.append(pa - pb)
+
+    def _delta_stats(obs_delta: float, deltas: list[float]) -> dict[str, float | bool]:
+        ordered = sorted(deltas)
+        lo = ordered[int(0.025 * (len(ordered) - 1))]
+        hi = ordered[int(0.975 * (len(ordered) - 1))]
+        # Two-sided sign test proportion around zero
+        p_le = sum(1 for d in deltas if d <= 0.0) / len(deltas)
+        p_ge = sum(1 for d in deltas if d >= 0.0) / len(deltas)
+        p_val = min(1.0, 2.0 * min(p_le, p_ge))
+        return {
+            "delta": round(obs_delta, 4),
+            "ci_low": round(lo, 4),
+            "ci_high": round(hi, 4),
+            "p_value": round(p_val, 4),
+            "significant_05": not (lo <= 0.0 <= hi),
+        }
+
+    return {
+        "n_contracts": n,
+        "n_bootstrap": n_bootstrap,
+        "span_micro_f1": _delta_stats(obs_span_a - obs_span_b, span_deltas),
+        "presence_micro_f1": _delta_stats(obs_pres_a - obs_pres_b, pres_deltas),
+    }
