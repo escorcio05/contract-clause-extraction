@@ -46,6 +46,7 @@ class FullContextExtractor:
         prompt_version: str = DEFAULT_PROMPT_VERSION,
         defense_level: str = "d2",
         post_hoc_verify: bool = False,
+        strip_sec_noise: bool = False,
         max_input_tokens: int | None = None,
         llm_client: LLMClient | None = None,
     ) -> None:
@@ -54,6 +55,7 @@ class FullContextExtractor:
         self.prompt_version = prompt_version
         self.defense_level = defense_level
         self.post_hoc_verify = post_hoc_verify
+        self.strip_sec_noise = strip_sec_noise
         # Leave headroom for system prompt + output tokens
         self.max_input_tokens = max_input_tokens or int(self.spec.context_window_tokens * 0.85)
         self.llm_client = llm_client or LLMClient()
@@ -101,7 +103,9 @@ class FullContextExtractor:
         if extraction is not None:
             extraction = _ensure_all_categories(extraction, target_cats)
             if self.post_hoc_verify:
-                extraction, report = filter_unverified_quotes(extraction, contract_text)
+                extraction, report = filter_unverified_quotes(
+                    extraction, contract_text, strip_sec_noise=self.strip_sec_noise
+                )
                 extra["post_hoc_dropped_quotes"] = report.hallucinated_quotes
 
         return ExtractionRun(

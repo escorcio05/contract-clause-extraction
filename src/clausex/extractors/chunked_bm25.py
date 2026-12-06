@@ -149,6 +149,7 @@ class ChunkedBM25Extractor:
         prompt_version: str = DEFAULT_PROMPT_VERSION,
         defense_level: str = "d2",
         post_hoc_verify: bool = False,
+        strip_sec_noise: bool = False,
         chunk_words: int = 1200,
         overlap_words: int = 200,
         top_k_per_category: int = 2,
@@ -160,6 +161,7 @@ class ChunkedBM25Extractor:
         self.prompt_version = prompt_version
         self.defense_level = defense_level
         self.post_hoc_verify = post_hoc_verify
+        self.strip_sec_noise = strip_sec_noise
         self.chunk_words = chunk_words
         self.overlap_words = overlap_words
         self.top_k_per_category = top_k_per_category
@@ -224,7 +226,9 @@ class ChunkedBM25Extractor:
         if extraction is not None:
             extraction = _ensure_all_categories(extraction, target_cats)
             if self.post_hoc_verify:
-                extraction, report = filter_unverified_quotes(extraction, contract_text)
+                extraction, report = filter_unverified_quotes(
+                    extraction, contract_text, strip_sec_noise=self.strip_sec_noise
+                )
                 extra["post_hoc_dropped_quotes"] = report.hallucinated_quotes
 
         return ExtractionRun(

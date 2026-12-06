@@ -76,3 +76,30 @@ def test_verify_and_filter_unverified_quotes() -> None:
     assert by_cat["Governing Law"].present is True
     assert by_cat["Non-Compete"].present is False
     assert by_cat["Non-Compete"].quotes == []
+
+
+def test_quote_in_contract_strips_sec_headers_and_rules_when_enabled() -> None:
+    sec_contract = (
+        "Aimmune hereby covenants and agrees that it shall not, either directly or indirectly, "
+        "14  Source: AIMMUNE THERAPEUTICS, INC., 8-K, 2/5/2020      Develop, Manufacture, or Commercialize. "
+        "For any cause of action arising under this --------------- Agreement, liability shall not exceed $5M."
+    )
+    clean_quote_1 = (
+        "Aimmune hereby covenants and agrees that it shall not, either directly or indirectly, "
+        "Develop, Manufacture, or Commercialize."
+    )
+    clean_quote_2 = (
+        "For any cause of action arising under this Agreement, liability shall not exceed $5M."
+    )
+
+    # Strict mode rejects both because SEC artifacts interrupt the sentence
+    assert quote_in_contract(clean_quote_1, sec_contract, strip_sec_noise=False) is False
+    assert quote_in_contract(clean_quote_2, sec_contract, strip_sec_noise=False) is False
+
+    # SEC-noise-aware mode accepts both while still rejecting genuinely fabricated text
+    assert quote_in_contract(clean_quote_1, sec_contract, strip_sec_noise=True) is True
+    assert quote_in_contract(clean_quote_2, sec_contract, strip_sec_noise=True) is True
+    assert (
+        quote_in_contract("Liability shall not exceed $99M.", sec_contract, strip_sec_noise=True)
+        is False
+    )

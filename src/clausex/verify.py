@@ -17,6 +17,19 @@ from clausex.schema import ClauseResult, ContractExtraction
 _WHITESPACE_RE = re.compile(r"\s+")
 _SOFT_HYPHEN_RE = re.compile(r"\u00ad")
 
+# SEC EDGAR filing artifacts that commonly interrupt sentences across page breaks in CUAD v1:
+# e.g., "14  Source: AIMMUNE THERAPEUTICS, INC., 8-K, 2/5/2020", "---------------", "Page 4 of 12"
+_SEC_SOURCE_HEADER_RE = re.compile(
+    r"(?:\b\d{1,3}[ \t]+)?Source:[ \t]*[^\n]{2,90}?"
+    r"(?:8-K|10-K|10-Q|S-1|20-F|6-K|N-2|DEF[ \t]*14A)[^\n]{0,30}?\d{1,2}/\d{1,2}/\d{2,4}",
+    re.IGNORECASE,
+)
+_ASCII_RULE_RE = re.compile(r"[-_=*]{4,}")
+_PAGE_MARKER_RE = re.compile(
+    r"(?:\bPage\s+\d{1,3}\s+of\s+\d{1,3}\b|(?:\s|^)-\s*\d{1,3}\s*-(?=\s|$))",
+    re.IGNORECASE,
+)
+
 _TYPOGRAPHY_TRANSLATION = str.maketrans(
     {
         "\u2018": "'",
@@ -30,24 +43,41 @@ _TYPOGRAPHY_TRANSLATION = str.maketrans(
 )
 
 
-def normalize_text(text: str) -> str:
-    """Normalize Unicode, typographic punctuation, and whitespace for literal substring matching."""
+def strip_sec_artifacts(text: str) -> str:
+    """Remove inline SEC EDGAR page headers, ASCII divider lines, and page markers."""
+    text = _SEC_SOURCE_HEADER_RE.sub(" ", text)
+    text = _ASCII_RULE_RE.sub(" ", text)
+    text = _PAGE_MARKER_RE.sub(" ", text)
+    return text
+
+
+def normalize_text(text: str, strip_sec_noise: bool = False) -> str:
+    """Normalize Unicode, typographic punctuation, optional SEC filing artifacts, and whitespace."""
     text = unicodedata.normalize("NFKC", text)
     text = _SOFT_HYPHEN_RE.sub("", text)
     text = text.translate(_TYPOGRAPHY_TRANSLATION)
+    if strip_sec_noise:
+        text = strip_sec_artifacts(text)
     text = _WHITESPACE_RE.sub(" ", text)
     return text.strip()
 
 
-def quote_in_contract(quote: str, contract_text: str, case_sensitive: bool = False) -> bool:
+def quote_in_contract(
+    quote: str,
+    contract_text: str,
+    case_sensitive: bool = False,
+    strip_sec_noise: bool = False,
+) -> bool:
     """Return True iff `quote` exists literally inside `contract_text` after normalization.
 
     Empty or whitespace-only quotes always return False.
+    When `strip_sec_noise=True`, inline SEC EDGAR page headers and ASCII divider rules
+    are ignored so quotes that bridge a page break are not misclassified as hallucinations.
     """
-    norm_quote = normalize_text(quote)
+    norm_quote = normalize_text(quote, strip_sec_noise=strip_sec_noise)
     if not norm_quote:
         return False
-    norm_contract = normalize_text(contract_text)
+    norm_contract = normalize_text(contract_text, strip_sec_noise=strip_sec_noise)
     if not case_sensitive:
         norm_quote = norm_quote.lower()
         norm_contract = norm_contract.lower()
@@ -75,8 +105,13 @@ def verify_extraction(
     extraction: ContractExtraction,
     contract_text: str,
     case_sensitive: bool = False,
+    strip_sec_noise: bool = False,
 ) -> QuoteVerificationReport:
     """Verify every quote in a ContractExtraction against `contract_text`."""
+    norm_contract = normalize_text(contract_text, strip_sec_noise=strip_sec_noise)
+    if not case_sensitive:
+        norm_contract = norm_contract.lower()
+
     total = 0
     verified = 0
     hallucinated = 0
@@ -85,7 +120,10 @@ def verify_extraction(
     for item in extraction.results:
         for quote in item.quotes:
             total += 1
-            if quote_in_contract(quote, contract_text, case_sensitive=case_sensitive):
+            norm_quote = normalize_text(quote, strip_sec_noise=strip_sec_noise)
+            if not case_sensitive:
+                norm_quote = norm_quote.lower()
+            if norm_quote and norm_quote in norm_contract:
                 verified += 1
             else:
                 hallucinated += 1
@@ -103,22 +141,36 @@ def filter_unverified_quotes(
     extraction: ContractExtraction,
     contract_text: str,
     case_sensitive: bool = False,
+    strip_sec_noise: bool = False,
 ) -> tuple[ContractExtraction, QuoteVerificationReport]:
     """Post-hoc defense: drop any quote not literally grounded in `contract_text`.
 
     If all quotes for a category are dropped, that category is flipped to
     `present=False, quotes=[]` so the resulting ContractExtraction remains schema-valid.
     """
-    report = verify_extraction(extraction, contract_text, case_sensitive=case_sensitive)
+    norm_contract = normalize_text(contract_text, strip_sec_noise=strip_sec_noise)
+    if not case_sensitive:
+        norm_contract = norm_contract.lower()
+
+    report = verify_extraction(
+        extraction,
+        contract_text,
+        case_sensitive=case_sensitive,
+        strip_sec_noise=strip_sec_noise,
+    )
     cleaned_results: list[ClauseResult] = []
 
     for item in extraction.results:
         if not item.present:
             cleaned_results.append(item)
             continue
-        valid_quotes = [
-            q for q in item.quotes if quote_in_contract(q, contract_text, case_sensitive=case_sensitive)
-        ]
+        valid_quotes: list[str] = []
+        for q in item.quotes:
+            nq = normalize_text(q, strip_sec_noise=strip_sec_noise)
+            if not case_sensitive:
+                nq = nq.lower()
+            if nq and nq in norm_contract:
+                valid_quotes.append(q)
         if valid_quotes:
             cleaned_results.append(
                 ClauseResult(
